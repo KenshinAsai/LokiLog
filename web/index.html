@@ -1,0 +1,2614 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>LokiLog - 猫咪健康日记</title>
+  <meta name="description" content="专属双人猫咪日常健康、库存与体重记录应用" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="LokiLog" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <link rel="icon" type="image/png" href="./pwa-192x192.png" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Varela+Round&family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ac-bg: #fdf6e3;
+      --ac-green: #78c8a0;
+      --ac-green-dark: #5ea885;
+      --ac-brown: #8b5a2b;
+      --ac-yellow: #f9d976;
+      --ac-pink: #ffb7c5;
+      --ac-blue: #a0d8ef;
+      --ac-border: #e8dcc4;
+      --ac-shadow: #d4c8b0;
+      --sat: env(safe-area-inset-top, 0px);
+      --sab: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background-color: var(--ac-bg);
+      color: var(--ac-brown);
+      font-family: "Varela Round", "ZCOOL KuaiLe", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      overflow: hidden;
+      overscroll-behavior: none;
+    }
+
+    button, input, textarea {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      padding: 0;
+    }
+
+    .hidden { display: none !important; }
+
+    /* App Container */
+    .app-root {
+      max-width: 430px;
+      margin: 0 auto;
+      height: 100vh;
+      height: 100dvh;
+      background: var(--ac-bg);
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--ac-bg);
+      animation: fadeSlideIn 0.22s ease-out;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateX(18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    .view-screen.no-slide {
+      animation: fadeInOnly 0.18s ease-out;
+    }
+
+    @keyframes fadeInOnly {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    /* AC Design System */
+    .ac-card {
+      background: #ffffff;
+      border-radius: 24px;
+      border: 4px solid var(--ac-border);
+      box-shadow: 0 4px 0 var(--ac-shadow);
+    }
+
+    .ac-oval {
+      background: #ffffff;
+      border-radius: 40px;
+      border: 3px solid var(--ac-border);
+      box-shadow: 0 3px 0 var(--ac-shadow);
+    }
+
+    .ac-button {
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 12px 24px;
+      font-weight: 800;
+      transition: transform 0.1s, box-shadow 0.1s;
+    }
+
+    .ac-button:active {
+      transform: translateY(3px);
+      box-shadow: none !important;
+    }
+
+    /* Sticky Subpage Header with iPhone Safe Area */
+    .sub-header {
+      padding: calc(12px + var(--sat)) 16px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #ffffff;
+      border-bottom: 4px solid var(--ac-border);
+      flex-shrink: 0;
+      z-index: 15;
+    }
+
+    .sub-header h2 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    .hdr-btn {
+      padding: 4px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 800;
+      font-size: 15px;
+    }
+
+    .hdr-btn.back { color: var(--ac-brown); }
+    .hdr-btn.save { color: var(--ac-green); }
+
+    .scroll-area {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: calc(16px + var(--sab));
+    }
+
+    /* Auth / Lock Screen */
+    .auth-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 190;
+      background: var(--ac-bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: calc(20px + var(--sat)) 20px calc(20px + var(--sab));
+      overflow-y: auto;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 360px;
+      padding: 24px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .auth-input {
+      width: 100%;
+      background: rgba(253, 246, 227, 0.7);
+      border: 2px solid var(--ac-border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 15px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .auth-input:focus {
+      border-color: var(--ac-green);
+      background: #ffffff;
+    }
+
+    .auth-error {
+      background: rgba(239, 68, 68, 0.1);
+      color: #dc2626;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.5;
+    }
+
+    /* Splash & Saving Overlays */
+    .splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: var(--ac-bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding-top: var(--sat);
+      padding-bottom: var(--sab);
+    }
+
+    .splash-avatar-wrap {
+      width: 124px;
+      height: 124px;
+      border-radius: 999px;
+      border: 4px solid var(--ac-border);
+      background: #ffffff;
+      box-shadow: 0 10px 25px rgba(139, 90, 43, 0.12);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 26px;
+      animation: avatarFloat 2s ease-in-out infinite;
+    }
+
+    .splash-avatar-wrap.small {
+      width: 86px;
+      height: 86px;
+      margin: 0 auto 4px;
+      animation: none;
+    }
+
+    .splash-avatar-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    @keyframes avatarFloat {
+      0%, 100% { transform: translateY(0) rotate(0deg); }
+      33% { transform: translateY(-16px) rotate(4deg); }
+      66% { transform: translateY(-8px) rotate(-4deg); }
+    }
+
+    .saving-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 210;
+      background: rgba(253, 246, 227, 0.86);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+      text-align: center;
+    }
+
+    @keyframes jump {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+
+    .jump-text {
+      font-size: 32px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      color: var(--ac-brown);
+    }
+
+    .jump-text span {
+      display: inline-block;
+      animation: jump 0.6s infinite;
+    }
+    .jump-text span:nth-child(2) { animation-delay: 0.1s; }
+    .jump-text span:nth-child(3) { animation-delay: 0.2s; }
+    .jump-text span:nth-child(4) { animation-delay: 0.3s; }
+    .jump-text span:nth-child(5) { animation-delay: 0.4s; }
+    .jump-text span:nth-child(6) { animation-delay: 0.5s; }
+    .jump-text span:nth-child(7) { animation-delay: 0.6s; }
+
+    /* Toast & Offline Indicator */
+    .toast {
+      position: fixed;
+      top: calc(16px + var(--sat));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 250;
+      background: var(--ac-brown);
+      color: #ffffff;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .offline-pill {
+      position: fixed;
+      bottom: calc(14px + var(--sab));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 240;
+      background: #d97706;
+      color: #ffffff;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.18);
+      white-space: nowrap;
+    }
+
+    /* Install Fullscreen Banner (only shown in browser, hidden in standalone) */
+    .install-bar {
+      margin: 6px 10px calc(8px + var(--sab));
+      padding: 10px 14px;
+      background: #ffffff;
+      border: 3px solid var(--ac-border);
+      border-radius: 18px;
+      box-shadow: 0 3px 0 var(--ac-shadow);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    /* Calendar Header & Walking Cat */
+    .cal-header {
+      position: relative;
+      padding: calc(12px + var(--sat)) 14px 12px;
+      background: #ffffff;
+      border-bottom: 4px solid var(--ac-border);
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .cal-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      position: relative;
+      z-index: 2;
+    }
+
+    .hp-block {
+      flex: 1;
+      max-width: 128px;
+      cursor: pointer;
+    }
+
+    .hp-block.right { text-align: right; }
+
+    .hp-label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 4px;
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .hp-block.right .hp-label { justify-content: flex-end; }
+
+    .hp-track {
+      height: 12px;
+      width: 100%;
+      background: rgba(139, 90, 43, 0.1);
+      border-radius: 999px;
+      border: 2px solid rgba(139, 90, 43, 0.2);
+      overflow: hidden;
+    }
+
+    .hp-fill {
+      height: 100%;
+      transition: width 0.35s ease, background-color 0.25s ease;
+    }
+
+    .hp-block.right .hp-fill { margin-left: auto; }
+
+    .hp-sub {
+      font-size: 9px;
+      font-weight: 800;
+      opacity: 0.6;
+      margin-top: 2px;
+    }
+
+    .month-nav {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      padding: 0 6px;
+    }
+
+    .month-btn {
+      padding: 4px;
+      color: var(--ac-brown);
+      transition: transform 0.12s;
+    }
+
+    .month-btn:active { transform: scale(0.88); }
+
+    .month-center {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 68px;
+      padding: 8px 4px;
+      transition: transform 0.12s;
+    }
+
+    .month-center:active { transform: scale(0.94); }
+
+    .month-paw-bg {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.11;
+      pointer-events: none;
+    }
+
+    .month-year {
+      font-size: 10px;
+      font-weight: 800;
+      opacity: 0.45;
+      line-height: 1;
+      margin-bottom: 2px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .month-num {
+      font-size: 18px;
+      font-weight: 900;
+      line-height: 1;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Walking Cat SVG Animation */
+    .walking-cat-layer {
+      position: absolute;
+      bottom: -4px;
+      left: 0;
+      width: 100%;
+      height: 32px;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0.38;
+    }
+
+    .cat-line {
+      fill: none;
+      stroke: #8b5a2b;
+      stroke-width: 3;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .walk-stop-journey {
+      animation: walkStop 24s linear infinite;
+      transform-origin: 42.5px 50px;
+    }
+
+    .body-bob { animation: bob 0.6s ease-in-out infinite; }
+    .leg-1 { animation: legSwingA 0.6s linear infinite; transform-origin: 25px 60px; }
+    .leg-2 { animation: legSwingB 0.6s linear infinite; transform-origin: 35px 60px; }
+    .leg-3 { animation: legSwingB 0.6s linear infinite; transform-origin: 50px 60px; }
+    .leg-4 { animation: legSwingA 0.6s linear infinite; transform-origin: 60px 60px; }
+    .tail-wag-slow { animation: wagSlow 0.5s infinite alternate; transform-origin: 15px 50px; }
+
+    @keyframes walkStop {
+      0%    { transform: translateX(-90px) scaleX(1); }
+      15%   { transform: translateX(120px) scaleX(1); }
+      22.5% { transform: translateX(120px) scaleX(1); }
+      35%   { transform: translateX(350px) scaleX(1); }
+      42.5% { transform: translateX(350px) scaleX(1); }
+      49.9% { transform: translateX(560px) scaleX(1); }
+      50%   { transform: translateX(560px) scaleX(-1); }
+      65%   { transform: translateX(350px) scaleX(-1); }
+      72.5% { transform: translateX(350px) scaleX(-1); }
+      85%   { transform: translateX(120px) scaleX(-1); }
+      92.5% { transform: translateX(120px) scaleX(-1); }
+      100%  { transform: translateX(-90px) scaleX(-1); }
+    }
+
+    @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+    @keyframes legSwingA { 0%, 100% { transform: rotate(-18deg); } 50% { transform: rotate(18deg); } }
+    @keyframes legSwingB { 0%, 100% { transform: rotate(18deg); } 50% { transform: rotate(-18deg); } }
+    @keyframes wagSlow { from { transform: rotate(-10deg); } to { transform: rotate(14deg); } }
+
+    /* Calendar Grid */
+    .cal-grid {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 8px 8px calc(14px + var(--sab));
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      align-content: start;
+    }
+
+    .cal-weekday {
+      text-align: center;
+      font-size: 12px;
+      font-weight: 800;
+      opacity: 0.42;
+      padding: 4px 0;
+    }
+
+    .day-wrapper { position: relative; }
+
+    .corner-badge {
+      position: absolute;
+      top: -4px;
+      z-index: 5;
+      background: #ffffff;
+      border-radius: 999px;
+      padding: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    .corner-badge.right { right: -4px; border: 1px solid #dbeafe; color: #60a5fa; }
+    .corner-badge.left { left: -4px; border: 1px solid #fce7f3; color: #f472b6; }
+
+    .day-cell {
+      height: 96px;
+      padding: 4px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      position: relative;
+      cursor: pointer;
+      overflow: hidden;
+      transition: transform 0.1s;
+    }
+
+    .day-cell:active { transform: scale(0.94); }
+    .day-cell.is-today { border-color: var(--ac-green); border-width: 4px; }
+    .day-cell.is-vomit { background: var(--ac-pink); border-color: #cc929e; }
+    .day-cell.is-brushed { background: #7dd3fc; border-color: #0ea5e9; }
+
+    .day-num {
+      font-size: 13px;
+      font-weight: 800;
+      margin-top: 1px;
+      line-height: 1.1;
+    }
+
+    .day-cell.is-today .day-num { color: var(--ac-green); }
+
+    .day-data {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      width: 100%;
+      padding: 0 3px;
+      gap: 2px;
+      margin-top: 1px;
+    }
+
+    .day-emotion { height: 19px; display: flex; align-items: center; justify-content: center; }
+
+    .day-row2 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      height: 21px;
+      position: relative;
+    }
+
+    .day-food-text {
+      font-size: 10px;
+      font-weight: 900;
+      color: var(--ac-brown);
+      margin-left: -1px;
+      letter-spacing: -0.02em;
+    }
+
+    .day-row3 {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      height: 18px;
+      padding: 0 1px;
+    }
+
+    .empty-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: rgba(139, 90, 43, 0.06);
+    }
+
+    .past-warn {
+      margin-top: auto;
+      margin-bottom: 8px;
+      background: rgba(249, 217, 118, 0.18);
+      border: 1px solid rgba(249, 217, 118, 0.4);
+      border-radius: 999px;
+      padding: 5px;
+      color: #eab308;
+      display: flex;
+    }
+
+    /* Basic Form */
+    .form-body {
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .food-card { overflow: hidden; transition: background-color 0.2s, border-color 0.2s; }
+    .food-card.active { background: rgba(120, 200, 160, 0.07); border-color: var(--ac-green); }
+
+    .food-card-head {
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .slide-switch {
+      display: flex;
+      position: relative;
+      width: 168px;
+      background: rgba(253, 246, 227, 0.7);
+      border: 2px solid var(--ac-border);
+      border-radius: 14px;
+      padding: 3px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .slide-thumb {
+      position: absolute;
+      top: 3px;
+      bottom: 3px;
+      left: 3px;
+      width: calc(50% - 3px);
+      border-radius: 10px;
+      background: var(--ac-green);
+      box-shadow: 0 2px 6px rgba(120, 200, 160, 0.4);
+      transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .slide-switch.on .slide-thumb { transform: translateX(100%); }
+
+    .slide-opt {
+      flex: 1;
+      padding: 6px 0;
+      font-size: 11px;
+      font-weight: 900;
+      position: relative;
+      z-index: 2;
+      transition: color 0.2s;
+      color: rgba(139, 90, 43, 0.45);
+    }
+
+    .slide-switch:not(.on) .slide-opt.off,
+    .slide-switch.on .slide-opt.on { color: #ffffff; }
+
+    .feedings-panel {
+      padding: 0 16px 16px;
+      border-top: 2px solid rgba(232, 220, 196, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .feeding-row {
+      background: rgba(253, 246, 227, 0.45);
+      border: 2px solid var(--ac-border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: relative;
+      gap: 8px;
+    }
+
+    .feeding-del {
+      position: absolute;
+      top: -8px;
+      right: -8px;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #f87171;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+    }
+
+    .time-input {
+      width: 92px;
+      background: #ffffff;
+      border: 2px solid var(--ac-border);
+      border-radius: 10px;
+      padding: 5px 6px;
+      font-weight: 800;
+      font-size: 15px;
+      text-align: center;
+      outline: none;
+    }
+
+    .time-input:focus { border-color: var(--ac-green); }
+
+    .round-step {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 19px;
+      font-weight: 900;
+    }
+
+    .round-step.minus { background: rgba(139, 90, 43, 0.1); color: var(--ac-brown); }
+    .round-step.plus { background: rgba(120, 200, 160, 0.25); color: var(--ac-green); }
+
+    .add-circle-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 999px;
+      background: var(--ac-green);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 0 var(--ac-green-dark);
+    }
+
+    .checkbox-card {
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s;
+    }
+
+    .checkbox-card.checked { background: rgba(120, 200, 160, 0.11); border-color: var(--ac-green); }
+    .checkbox-card.pink-style { background: rgba(255, 183, 197, 0.22); border-color: var(--ac-pink); }
+
+    .check-box-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: 4px solid var(--ac-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+    }
+
+    .checkbox-card.checked .check-box-icon { background: var(--ac-green); border-color: var(--ac-green); }
+
+    .ac-textarea {
+      width: 100%;
+      padding: 12px;
+      border-radius: 14px;
+      border: 2px solid var(--ac-border);
+      font-size: 14px;
+      font-weight: 500;
+      resize: none;
+      outline: none;
+      background: #ffffff;
+    }
+
+    .ac-textarea:focus { border-color: var(--ac-green); }
+
+    /* Inventory Pages */
+    .inv-stepper { display: flex; align-items: center; gap: 14px; }
+
+    .sq-step {
+      width: 48px;
+      height: 48px;
+      border-radius: 14px;
+      font-size: 24px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .sq-step.minus { background: rgba(139, 90, 43, 0.1); color: var(--ac-brown); }
+    .sq-step.plus { background: rgba(120, 200, 160, 0.22); color: var(--ac-green); }
+
+    .big-num-input {
+      flex: 1;
+      min-width: 0;
+      background: rgba(253, 246, 227, 0.6);
+      border: 2px solid var(--ac-border);
+      border-radius: 14px;
+      padding: 10px 8px;
+      font-size: 24px;
+      font-weight: 900;
+      text-align: center;
+      outline: none;
+    }
+
+    .big-num-input:focus { border-color: var(--ac-green); }
+
+    /* Weight Page & Sticky Y-Axis Chart */
+    .weight-num {
+      font-size: 46px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      line-height: 1.1;
+    }
+
+    .weight-step-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: 100%; }
+    .weight-step-col { display: flex; flex-direction: column; gap: 8px; }
+
+    .w-btn {
+      width: 100%;
+      padding: 9px 0;
+      border-radius: 10px;
+      font-weight: 900;
+      font-size: 14px;
+      transition: transform 0.1s;
+    }
+
+    .w-btn:active { transform: scale(0.95); }
+    .w-btn.minus { background: rgba(139, 90, 43, 0.1); color: var(--ac-brown); }
+    .w-btn.plus { background: rgba(120, 200, 160, 0.22); color: var(--ac-green); }
+
+    .trend-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 800;
+      border: 2px solid var(--ac-border);
+      background: #ffffff;
+      color: var(--ac-brown);
+      transition: all 0.15s;
+    }
+
+    .trend-toggle-btn.active {
+      background: var(--ac-blue);
+      color: #ffffff;
+      border-color: var(--ac-blue);
+      box-shadow: 0 3px 8px rgba(160, 216, 239, 0.45);
+    }
+
+    .seg-control {
+      display: inline-flex;
+      background: var(--ac-bg);
+      border: 1px solid var(--ac-border);
+      border-radius: 10px;
+      padding: 3px;
+    }
+
+    .seg-btn {
+      padding: 4px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 800;
+      color: rgba(139, 90, 43, 0.42);
+    }
+
+    .seg-btn.active {
+      background: #ffffff;
+      color: var(--ac-brown);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    }
+
+    .chart-shell {
+      display: flex;
+      background: #ffffff;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(232, 220, 196, 0.7);
+      position: relative;
+      user-select: none;
+    }
+
+    .chart-yaxis {
+      width: 42px;
+      flex-shrink: 0;
+      background: #ffffff;
+      border-right: 1px solid rgba(232, 220, 196, 0.5);
+      z-index: 5;
+    }
+
+    .chart-scroll {
+      flex: 1;
+      overflow-x: auto;
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      cursor: grab;
+      scrollbar-width: none;
+    }
+
+    .chart-scroll::-webkit-scrollbar { display: none; }
+    .chart-scroll.dragging { cursor: grabbing; }
+
+    .chart-tooltip {
+      position: absolute;
+      top: 8px;
+      right: 10px;
+      background: #ffffff;
+      border: 2px solid var(--ac-border);
+      box-shadow: 0 3px 0 var(--ac-shadow);
+      border-radius: 12px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--ac-brown);
+      z-index: 12;
+      pointer-events: none;
+    }
+
+    /* Modals */
+    .modal-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 120;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(3px);
+      -webkit-backdrop-filter: blur(3px);
+    }
+
+    .modal-box {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 295px;
+      background: #ffffff;
+      animation: popIn 0.18s ease-out;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: scale(0.92) translateY(12px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+
+    .menu-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border-radius: 14px;
+      background: var(--ac-bg);
+      border: 2px solid var(--ac-border);
+      font-weight: 800;
+      font-size: 15px;
+      transition: transform 0.1s;
+    }
+
+    .menu-item:active { transform: scale(0.96); }
+
+    .menu-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <!-- Splash Loading (0ms instant Loki avatar) -->
+  <div id="splashScreen" class="splash-screen">
+    <div class="splash-avatar-wrap">
+      <img src="data:image/jpeg;base64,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" alt="Loki" />
+    </div>
+    <div class="jump-text">
+      <span>L</span><span>o</span><span>k</span><span>i</span><span>L</span><span>o</span><span>g</span>
+    </div>
+  </div>
+
+  <!-- Auth / First-Run Setup Screen -->
+  <div id="authScreen" class="auth-screen hidden"></div>
+
+  <!-- Saving Overlay -->
+  <div id="savingOverlay" class="saving-overlay hidden">
+    <div class="jump-text" style="font-size: 36px;">
+      <span>L</span><span>o</span><span>k</span><span>i</span><span>L</span><span>o</span><span>g</span>
+    </div>
+    <p style="margin-top: 14px; font-weight: 800; opacity: 0.6;">保存中...</p>
+    <div class="ac-card" style="margin-top: 36px; padding: 16px; max-width: 330px; background: rgba(255,255,255,0.75);">
+      <p id="savingTipText" style="margin: 0; font-size: 14px; font-weight: 800; line-height: 1.6;"></p>
+    </div>
+  </div>
+
+  <!-- Toast & Offline Indicator -->
+  <div id="toast" class="toast hidden"></div>
+  <div id="offlinePill" class="offline-pill hidden">⚠️ 当前处于离线状态，联网后可同步</div>
+
+  <!-- App Root -->
+  <div id="appRoot" class="app-root hidden"></div>
+
+  <!-- Quick Menu Modal -->
+  <div id="menuModal" class="modal-wrap hidden">
+    <div class="modal-backdrop" onclick="closeMenu()"></div>
+    <div class="ac-card modal-box" style="padding: 16px; display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; align-items: center; gap: 10px; padding: 4px 6px 8px;">
+        <span id="menuPawSlot" style="opacity: 0.4; display: inline-flex;"></span>
+        <span style="font-size: 18px; font-weight: 900;">快捷菜单</span>
+      </div>
+      <button class="menu-item" onclick="goViewFromMenu('memo_list')">
+        <span class="menu-icon" style="background: rgba(160,216,239,0.28); color: #38bdf8;" id="menuMemoIcon"></span>
+        <span>每日 Memo</span>
+      </button>
+      <button class="menu-item" onclick="goViewFromMenu('weight_management')">
+        <span class="menu-icon" style="background: rgba(249,217,118,0.3); color: #eab308;" id="menuWeightIcon"></span>
+        <span>体重管理</span>
+      </button>
+      <div style="padding-top: 12px;">
+        <div style="height: 1px; background: var(--ac-border); margin: 0 8px 12px; opacity: 0.7;"></div>
+        <button class="menu-item" onclick="goViewFromMenu('settings')">
+          <span class="menu-icon" style="background: #e5e7eb; color: var(--ac-brown);" id="menuSettingsIcon"></span>
+          <span>设定与安全</span>
+        </button>
+        <button id="menuInstallBtn" class="menu-item hidden" style="margin-top: 10px;" onclick="closeMenu(); triggerInstallFlow();">
+          <span class="menu-icon" style="background: rgba(120,200,160,0.22); color: var(--ac-green);" id="menuInstallIcon"></span>
+          <span>添加到主屏幕（全屏）</span>
+        </button>
+      </div>
+      <button onclick="closeMenu()" style="width: 100%; padding: 10px; font-weight: 800; opacity: 0.45; font-size: 14px;">取消</button>
+    </div>
+  </div>
+
+  <!-- Future Date Alert Modal -->
+  <div id="futureModal" class="modal-wrap hidden">
+    <div class="modal-backdrop" onclick="closeFutureModal()"></div>
+    <div class="ac-card modal-box" style="padding: 24px; text-align: center;">
+      <div id="futureClockIcon" style="width: 64px; height: 64px; border-radius: 999px; background: rgba(249,217,118,0.25); color: #eab308; display: flex; align-items: center; justify-content: center; margin: 0 auto 14px;"></div>
+      <h3 style="margin: 0 0 8px; font-size: 18px; font-weight: 900;">穿越失败！</h3>
+      <p style="margin: 0 0 18px; font-size: 13px; font-weight: 700; opacity: 0.65; line-height: 1.6;">
+        未来的日期还不可以记入信息哦，<br/>等那天到了再来找 Loki 吧！🐾
+      </p>
+      <button class="ac-button" style="width: 100%; background: var(--ac-green); box-shadow: 0 4px 0 var(--ac-green-dark);" onclick="closeFutureModal()">
+        我知道啦
+      </button>
+    </div>
+  </div>
+
+  <!-- iOS Safari Fullscreen Install Guide Modal -->
+  <div id="iosInstallModal" class="modal-wrap hidden">
+    <div class="modal-backdrop" onclick="closeIosInstallModal()"></div>
+    <div class="ac-card modal-box" style="padding: 22px; text-align: left;">
+      <h3 style="margin: 0 0 10px; font-size: 17px; font-weight: 900; text-align: center;">📱 iPhone 全屏模式设置</h3>
+      <p style="margin: 0 0 14px; font-size: 13px; font-weight: 700; opacity: 0.72; line-height: 1.7;">
+        Safari 浏览器不支持网页自动隐藏地址栏，将本页添加到桌面后，每次打开即为<b>全屏原生体验</b>（无地址栏、无提示条）：
+      </p>
+      <div style="background: var(--ac-bg); border: 2px solid var(--ac-border); border-radius: 14px; padding: 12px; font-size: 13px; font-weight: 800; line-height: 1.8;">
+        1. 点击 Safari 底部中间的 <b>分享按钮</b>（方框向上箭头）<br/>
+        2. 向上滑动菜单，点击 <b>添加到主屏幕</b><br/>
+        3. 点击右上角 <b>添加</b>，从桌面 Loki 图标打开即可！
+      </div>
+      <button class="ac-button" style="width: 100%; margin-top: 16px; background: var(--ac-green); box-shadow: 0 4px 0 var(--ac-green-dark);" onclick="closeIosInstallModal()">
+        我知道啦
+      </button>
+    </div>
+  </div>
+
+  <!-- Inventory History Popup Modal -->
+  <div id="historyModal" class="modal-wrap hidden">
+    <div class="modal-backdrop" onclick="closeHistoryModal()"></div>
+    <div class="ac-card modal-box" style="max-width: 340px; max-height: 70vh; display: flex; flex-direction: column; overflow: hidden;">
+      <div style="padding: 14px 16px; border-bottom: 4px solid var(--ac-border); background: rgba(253,246,227,0.45); display: flex; align-items: center; justify-content: space-between;">
+        <h3 id="historyModalTitle" style="margin: 0; font-size: 16px; font-weight: 900;">更新记录</h3>
+        <button onclick="closeHistoryModal()" id="historyCloseIcon" style="padding: 4px; color: var(--ac-brown);"></button>
+      </div>
+      <div id="historyModalBody" class="scroll-area" style="padding: 14px; display: flex; flex-direction: column; gap: 10px;"></div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 【部署前唯一需要填的地方】
+     * 把您部署完 gas/Code.gs 后拿到的 Web 应用网址（以 /exec 结尾）填在这里。
+     * 留空也可以：首次打开网页时会在界面上提示您粘贴一次。
+     */
+    var DEFAULT_GAS_API_URL = '';
+
+    var LOKI_AVATAR_URI = 'data:image/jpeg;base64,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';
+
+    var CAT_TIPS = [
+      '保持饮水清洁，每天都要给主子换新水。',
+      '并不是所有猫都爱吃鱼，注意营养均衡。',
+      '巧克力是禁区，千万别给猫咪吃哦！',
+      '偶尔喂点湿粮，可以帮不爱喝水的猫补水。',
+      '大部分猫咪乳糖不耐，最好别喂纯牛奶。',
+      '猫咪饮食要清淡，人类饭菜对它们太咸了。',
+      '定时定量喂食，防止猫咪变成大胖子。',
+      '葡萄和葡萄干对猫咪肾脏有害，请远离。',
+      '猫碗最好用陶瓷或玻璃的，不容易黑下巴。',
+      '猫草可以帮助猫咪排出肚子里的毛球。',
+      '每天铲屎，猫咪才会更爱干净的厕所。',
+      '勤梳毛，可以减少家里漫天飞舞的毛。',
+      '定期剪指甲，只剪透明的小尖尖就好。',
+      '猫咪其实很爱干净，不需要频繁洗澡。',
+      '发现猫咪频繁挠耳朵，记得检查耳螨哦。',
+      '换猫砂要循序渐进，混入新砂慢慢过渡。',
+      '每天给猫咪刷牙，能预防牙结石和口臭。',
+      '猫砂盆的数量最好是：猫的数量 + 1。',
+      '记得定期清理猫窝，阳光杀菌最有效。',
+      '黑下巴可能是因为饭碗太油了，记得清洗。',
+      '封好窗户！封好窗户！防止猫咪失足。',
+      '百合花对猫剧毒，家里绝对不能养。',
+      '每年定期打疫苗，给猫咪穿上防护衣。',
+      '即使不出门，也要定期做体内外驱虫。',
+      '适龄绝育，对猫咪的健康和寿命都有利。',
+      '樟脑丸对猫咪有毒，衣柜里要小心存放。',
+      '这种线团容易被误吞，玩耍时要盯着哦。',
+      '蚊香液对猫咪有微毒，使用时要注意通风。',
+      '猫咪很能忍痛，精神萎靡时要及时就医。',
+      '肥胖会引起很多疾病，带猫咪多运动吧。',
+      '猫咪对着你慢眨眼，是在说“我爱你”。',
+      '准备猫抓板，拯救家里的真皮大沙发。',
+      '并不是所有猫咪都喜欢被举高高抱抱。',
+      '猫咪踩奶是因为把你当成了猫妈妈。',
+      '尾巴炸毛竖起来，说明它现在很害怕。',
+      '每天陪玩15分钟，猫咪心情会变好。',
+      '准备高处空间，猫咪喜欢俯视它的领地。',
+      '猫咪呼噜呼噜，说明它现在感觉很安全。',
+      '翻肚皮是信任你，但摸肚皮可能会挨咬。',
+      '突然疯跑是在释放多余的精力，别担心。',
+      '猫咪的听力比狗还要灵敏哦！',
+      '所有的三花猫，几乎都是女孩子。',
+      '猫咪醒着的时候，三分之一都在理毛。',
+      '猫咪没有锁骨，所以头能过身子就能过。',
+      '猫咪的肉垫也能排汗，夏天要注意防暑。',
+      '猫薄荷是猫界的“合法兴奋剂”，适量给。',
+      '纸箱子永远是猫咪最昂贵的玩具替代品。',
+      '猫咪不仅能尝出酸甜苦咸，还能尝出水的味道。',
+      '每一只猫咪的鼻纹，都是独一无二的。',
+      '你的猫咪可能觉得，它才是这个家的主人。'
+    ];
+
+    function iconSvg(name, size, extraStyle) {
+      var s = size || 20;
+      var st = extraStyle ? ' style="' + extraStyle + '"' : '';
+      var map = {
+        arrowLeft: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"' + st + '><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>',
+        check: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"' + st + '><path d="M20 6 9 17l-5-5"/></svg>',
+        chevLeft: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"' + st + '><path d="m15 18-6-6 6-6"/></svg>',
+        chevRight: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"' + st + '><path d="m9 18 6-6-6-6"/></svg>',
+        plus: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"' + st + '><path d="M5 12h14"/><path d="M12 5v14"/></svg>',
+        x: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"' + st + '><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>',
+        utensils: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + st + '><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>',
+        sprout: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + st + '><path d="M7 20h10"/><path d="M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></svg>',
+        droplets: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + st + '><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/></svg>',
+        smile: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + st + '><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>',
+        frown: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + st + '><circle cx="12" cy="12" r="10"/><path d="M16 16s-1.5-2-4-2-4 2-4 2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>',
+        alert: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + st + '><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
+        clock: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + st + '><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>',
+        edit: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + st + '><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>',
+        scale: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + st + '><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></svg>',
+        trend: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"' + st + '><polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/></svg>',
+        settings: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + st + '><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+        user: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + st + '><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>',
+        lock: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + st + '><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+        phone: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"' + st + '><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>',
+        poop: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor"' + st + '><path d="M12 2c-.6 0-1.1.4-1.3 1-.3.8.2 1.6 1 1.9 1.5.5 2.3 2.1 2.3 3.6 0 1.1-.5 2.1-1.3 2.8-.8.7-1.9 1.1-3 1.1-1.1 0-2.2-.4-3-1.1-.8-.7-1.3-1.7-1.3-2.8 0-1.5.8-3.1 2.3-3.6.8-.3 1.3-1.1 1-1.9-.2-.6-.7-1-1.3-1-1.5 0-3 1.1-3.8 2.5C2.8 5.9 2 7.8 2 10c0 2.2.8 4.1 2.2 5.5C5.6 16.9 7.5 17.7 9.7 17.7c2.2 0 4.1-.8 5.5-2.2 1.4-1.4 2.2-3.3 2.2-5.5 0-2.2-.8-4.1-2.2-5.5C13.8 3.1 12.3 2 10.8 2H12z"/><path d="M19.7 18.7c-1.4 1.4-3.3 2.2-5.5 2.2-2.2 0-4.1-.8-5.5-2.2-1.4-1.4-2.2-3.3-2.2-5.5 0-2.2.8-4.1 2.2-5.5C10.1 6.3 12 5.5 14.2 5.5c2.2 0 4.1.8 5.5 2.2 1.4 1.4 2.2 3.3 2.2 5.5 0 2.2-.8 4.1-2.2 5.5z"/></svg>',
+        tooth: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor"' + st + '><path d="M12 2c-3.5 0-6 2.5-6 6 0 2.5 1 4.5 2.5 5.5V19c0 1.7 1.3 3 3 3s3-1.3 3-3v-2h1v2c0 1.7 1.3 3 3 3s3-1.3 3-3v-5.5c1.5-1 2.5-3 2.5-5.5 0-3.5-2.5-6-6-6z"/><circle cx="9.5" cy="8.5" r="0.8" fill="white"/><circle cx="14.5" cy="8.5" r="0.8" fill="white"/><path d="M11 11c0.5 0.3 1.5 0.3 2 0" fill="none" stroke="white" stroke-width="0.6" stroke-linecap="round"/></svg>',
+        paw: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="currentColor"' + st + '><circle cx="12" cy="14" r="4.5"/><circle cx="7" cy="9" r="2.5"/><circle cx="10.5" cy="6" r="2.5"/><circle cx="14.5" cy="6" r="2.5"/><circle cx="18" cy="9" r="2.5"/></svg>'
+      };
+      return map[name] || '';
+    }
+
+    /* ==================== 全局状态 ==================== */
+    var state = {
+      apiUrl: '',
+      sessionToken: '',
+      authMode: 'loading', // 'config' | 'setup' | 'login' | 'ready'
+      authError: '',
+      authBusy: false,
+      view: 'calendar',
+      currentYear: new Date().getFullYear(),
+      currentMonth: new Date().getMonth(),
+      selectedDateStr: '',
+      basicData: [],
+      abnormalData: [],
+      inventory: { foodCurrent: 500, foodMax: 1000, grassRemaining: 7, grassMax: 14, grassLastCheck: '' },
+      history: [],
+      weightData: [],
+      userKey: '',
+      defaultName: '',
+      settings: { displayName: '' },
+      form: null,
+      invForm: null,
+      weightForm: {
+        date: '',
+        weight: 5.000,
+        showTrend: false,
+        trendView: 'week'
+      },
+      settingsInput: '',
+      // PWA install state
+      deferredInstallPrompt: null,
+      isStandalone: false,
+      isIOS: false,
+      installBannerDismissed: false
+    };
+
+    /* ==================== 工具函数 ==================== */
+    function pad2(n) { return n < 10 ? '0' + n : String(n); }
+    function toDateStr(d) { return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
+    function parseDateStr(str) {
+      var p = str.split('-');
+      return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+    }
+    function getDayOfWeek(dateObj) { return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][dateObj.getDay()]; }
+    function getNowTimeStr() { var d = new Date(); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+    function formatShortDateTime(isoStr) {
+      if (!isoStr) return '';
+      var d = new Date(isoStr);
+      if (isNaN(d.getTime())) return '';
+      return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    }
+    function formatFullDateTime(isoStr) {
+      if (!isoStr) return '';
+      var d = new Date(isoStr);
+      if (isNaN(d.getTime())) return '';
+      return d.getFullYear() + '/' + pad2(d.getMonth() + 1) + '/' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    }
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+    function calculateTotalGrams(foodGrams) {
+      if (!foodGrams) return 0;
+      if (typeof foodGrams === 'number') return foodGrams;
+      var s = String(foodGrams).trim();
+      if (!s) return 0;
+      if (s.indexOf(',') === -1) return parseInt(s, 10) || 0;
+      return s.split(';').reduce(function (sum, part) {
+        var match = part.match(/,(\d+)g/);
+        return sum + (match ? parseInt(match[1], 10) : 0);
+      }, 0);
+    }
+    function parseFeedings(str) {
+      if (!str) return [{ time: getNowTimeStr(), grams: 30 }];
+      var s = String(str).trim();
+      if (!s) return [{ time: getNowTimeStr(), grams: 30 }];
+      if (s.indexOf(',') === -1) return [{ time: getNowTimeStr(), grams: parseInt(s, 10) || 0 }];
+      var list = s.split(';').filter(Boolean).map(function (part) {
+        var segs = part.split(',');
+        var time = segs[0];
+        var gramsStr = segs[1];
+        var grams = gramsStr ? (parseInt(gramsStr.replace('g', ''), 10) || 0) : (parseInt(time, 10) || 0);
+        return { time: gramsStr ? time : getNowTimeStr(), grams: grams };
+      });
+      return list.length ? list : [{ time: getNowTimeStr(), grams: 30 }];
+    }
+    function serializeFeedings(list) {
+      if (!list || !list.length) return '';
+      return list.map(function (f) { return f.time + ',' + f.grams + 'g'; }).join(';') + ';';
+    }
+    function getCurrentModifierId() {
+      return state.settings.displayName || state.defaultName || '铲屎官';
+    }
+
+    function showToast(msg) {
+      var el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(function () { el.classList.add('hidden'); }, 2200);
+    }
+
+    function setSaving(isSaving) {
+      var ov = document.getElementById('savingOverlay');
+      if (isSaving) {
+        var tip = CAT_TIPS[Math.floor(Math.random() * CAT_TIPS.length)];
+        document.getElementById('savingTipText').textContent = '🐾 小贴士：' + tip;
+        ov.classList.remove('hidden');
+      } else {
+        ov.classList.add('hidden');
+      }
+    }
+
+    /* ==================== GAS Private JSON API 客户端 ==================== */
+    function isValidGasUrl(url) {
+      return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec(\?.*)?$/.test(String(url || '').trim());
+    }
+
+    function persistToken(token, remember) {
+      state.sessionToken = token || '';
+      try {
+        if (token && remember) {
+          localStorage.setItem('lokilog_session_token', token);
+        } else {
+          localStorage.removeItem('lokilog_session_token');
+        }
+      } catch (e) {}
+    }
+
+    function clearSessionAndLock(msg) {
+      persistToken('', false);
+      state.authMode = 'login';
+      state.authError = msg || '';
+      document.getElementById('splashScreen').classList.add('hidden');
+      document.getElementById('appRoot').classList.add('hidden');
+      renderAuthScreen();
+    }
+
+    async function apiRequest(action, payload) {
+      if (!state.apiUrl) {
+        throw new Error('未配置后端接口地址');
+      }
+      var res = await fetch(state.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: action,
+          token: state.sessionToken || '',
+          payload: payload || {}
+        })
+      });
+      if (!res.ok) {
+        throw new Error('网络请求失败 (' + res.status + ')');
+      }
+      var json = await res.json();
+      if (json && json.code === 'UNAUTHORIZED') {
+        clearSessionAndLock(json.error || '登录已失效，请重新输入口令');
+        throw new Error('UNAUTHORIZED');
+      }
+      return json;
+    }
+
+    /* ==================== PWA 全屏安装引导 ==================== */
+    function initPWA() {
+      var ua = (window.navigator.userAgent || '').toLowerCase();
+      state.isIOS = /iphone|ipad|ipod/.test(ua);
+      state.isStandalone =
+        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true;
+
+      try {
+        state.installBannerDismissed = sessionStorage.getItem('lokilog_install_dismissed') === '1';
+      } catch (e) {}
+
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        state.deferredInstallPrompt = e;
+        updateInstallMenuVisibility();
+        if (state.authMode === 'ready' && state.view === 'calendar') render();
+      });
+
+      window.addEventListener('appinstalled', function () {
+        state.isStandalone = true;
+        state.deferredInstallPrompt = null;
+        updateInstallMenuVisibility();
+        if (state.authMode === 'ready') render();
+      });
+
+      // 注册 Service Worker（仅缓存前端壳文件，不缓存私密 API 数据）
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      }
+
+      // 离线状态监听
+      function updateOnline() {
+        document.getElementById('offlinePill').classList.toggle('hidden', navigator.onLine !== false);
+      }
+      window.addEventListener('online', updateOnline);
+      window.addEventListener('offline', updateOnline);
+      updateOnline();
+
+      updateInstallMenuVisibility();
+    }
+
+    function canShowInstallUI() {
+      if (state.isStandalone) return false;
+      return state.isIOS || !!state.deferredInstallPrompt;
+    }
+
+    function updateInstallMenuVisibility() {
+      var btn = document.getElementById('menuInstallBtn');
+      if (btn) btn.classList.toggle('hidden', !canShowInstallUI());
+    }
+
+    function dismissInstallBanner() {
+      state.installBannerDismissed = true;
+      try { sessionStorage.setItem('lokilog_install_dismissed', '1'); } catch (e) {}
+      render();
+    }
+
+    async function triggerInstallFlow() {
+      if (state.deferredInstallPrompt) {
+        state.deferredInstallPrompt.prompt();
+        var choice = await state.deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          state.isStandalone = true;
+          state.deferredInstallPrompt = null;
+          updateInstallMenuVisibility();
+          render();
+        }
+        return;
+      }
+      if (state.isIOS) {
+        document.getElementById('iosInstallModal').classList.remove('hidden');
+      }
+    }
+
+    function closeIosInstallModal() {
+      document.getElementById('iosInstallModal').classList.add('hidden');
+    }
+
+    /* ==================== 认证界面（配置 / 首次初始化 / 锁屏） ==================== */
+    function renderAuthScreen() {
+      var box = document.getElementById('authScreen');
+      box.classList.remove('hidden');
+      var errHtml = state.authError ? '<div class="auth-error">' + escapeHtml(state.authError) + '</div>' : '';
+
+      if (state.authMode === 'config') {
+        box.innerHTML =
+          '<div class="ac-card auth-card">' +
+            '<div class="splash-avatar-wrap small"><img src="' + LOKI_AVATAR_URI + '" alt="Loki" /></div>' +
+            '<h2 style="margin:0; text-align:center; font-size:20px; font-weight:900;">连接你的 GAS 后端</h2>' +
+            '<p style="margin:0; font-size:12px; font-weight:700; opacity:0.62; line-height:1.6; text-align:center;">请粘贴 Apps Script 部署后的 Web 应用网址（以 /exec 结尾）。</p>' +
+            errHtml +
+            '<input id="apiUrlInput" class="auth-input" type="url" value="' + escapeHtml(state.apiUrl) + '" placeholder="https://script.google.com/macros/s/.../exec" />' +
+            '<button class="ac-button" style="width:100%; background:var(--ac-green); box-shadow:0 4px 0 var(--ac-green-dark);" onclick="submitApiUrl()" ' + (state.authBusy ? 'disabled' : '') + '>' +
+              (state.authBusy ? '连接中...' : '下一步') +
+            '</button>' +
+          '</div>';
+        return;
+      }
+
+      if (state.authMode === 'setup') {
+        box.innerHTML =
+          '<div class="ac-card auth-card">' +
+            '<div class="splash-avatar-wrap small"><img src="' + LOKI_AVATAR_URI + '" alt="Loki" /></div>' +
+            '<h2 style="margin:0; text-align:center; font-size:19px; font-weight:900;">首次设置双人专属口令</h2>' +
+            '<p style="margin:0; font-size:12px; font-weight:700; opacity:0.62; line-height:1.5; text-align:center;">口令会加盐加密后保存在你的 Google 表格脚本中，设置完成后外人无法访问任何数据。</p>' +
+            errHtml +
+            '<div style="display:flex; flex-direction:column; gap:8px;">' +
+              '<label style="font-size:12px; font-weight:800; opacity:0.7;">成员 1（你）</label>' +
+              '<input id="u1Name" class="auth-input" type="text" placeholder="称呼（例如：爸爸）" value="我" />' +
+              '<input id="u1Pass" class="auth-input" type="password" placeholder="设置专属口令（至少 6 位，建议 10 位以上）" />' +
+            '</div>' +
+            '<div style="display:flex; flex-direction:column; gap:8px; margin-top:4px;">' +
+              '<label style="font-size:12px; font-weight:800; opacity:0.7;">成员 2（伴侣，可设置独立口令自动区分身份）</label>' +
+              '<input id="u2Name" class="auth-input" type="text" placeholder="称呼（例如：妈妈）" value="伴侣" />' +
+              '<input id="u2Pass" class="auth-input" type="password" placeholder="伴侣专属口令（留空则共用成员 1）" />' +
+            '</div>' +
+            '<button class="ac-button" style="width:100%; margin-top:4px; background:var(--ac-green); box-shadow:0 4px 0 var(--ac-green-dark);" onclick="submitInitialSetup()" ' + (state.authBusy ? 'disabled' : '') + '>' +
+              (state.authBusy ? '正在加密初始化...' : '完成设置并进入') +
+            '</button>' +
+          '</div>';
+        return;
+      }
+
+      // Login screen
+      var installHint = (!state.isStandalone && state.isIOS)
+        ? '<button onclick="triggerInstallFlow()" style="font-size:12px; font-weight:800; color:var(--ac-green); margin-top:4px;">📱 如何在 iPhone 上全屏打开？</button>'
+        : '';
+
+      box.innerHTML =
+        '<div class="ac-card auth-card">' +
+          '<div class="splash-avatar-wrap small"><img src="' + LOKI_AVATAR_URI + '" alt="Loki" /></div>' +
+          '<div style="text-align:center;">' +
+            '<h2 style="margin:0; font-size:21px; font-weight:900;">LokiLog 私密空间</h2>' +
+            '<p style="margin:4px 0 0; font-size:12px; font-weight:700; opacity:0.55;">仅限你和伴侣使用 · 请输入专属口令</p>' +
+          '</div>' +
+          errHtml +
+          '<input id="loginPassInput" class="auth-input" type="password" placeholder="输入你的专属口令" onkeydown="if(event.key===\'Enter\') submitLogin()" />' +
+          '<label style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:800; opacity:0.75; cursor:pointer;">' +
+            '<input id="rememberDeviceCheck" type="checkbox" checked style="width:16px; height:16px; accent-color:var(--ac-green);" />' +
+            '<span>在这台手机记住登录（30天免输入）</span>' +
+          '</label>' +
+          '<button class="ac-button" style="width:100%; background:var(--ac-green); box-shadow:0 4px 0 var(--ac-green-dark);" onclick="submitLogin()" ' + (state.authBusy ? 'disabled' : '') + '>' +
+            (state.authBusy ? '验证中...' : '解锁进入 🐾') +
+          '</button>' +
+          installHint +
+          (!DEFAULT_GAS_API_URL
+            ? '<button onclick="openApiConfig()" style="font-size:11px; font-weight:800; opacity:0.45;">更改后端接口地址</button>'
+            : '') +
+        '</div>';
+    }
+
+    function openApiConfig() {
+      state.authMode = 'config';
+      state.authError = '';
+      renderAuthScreen();
+    }
+
+    async function submitApiUrl() {
+      var val = (document.getElementById('apiUrlInput').value || '').trim();
+      if (!isValidGasUrl(val)) {
+        state.authError = '请输入有效的 Google Apps Script Web 应用网址（https://script.google.com/macros/s/.../exec）';
+        renderAuthScreen();
+        return;
+      }
+      state.apiUrl = val;
+      try { localStorage.setItem('lokilog_gas_api_url', val); } catch (e) {}
+      state.authError = '';
+      state.authBusy = true;
+      renderAuthScreen();
+      await checkAuthAndBoot();
+    }
+
+    async function submitInitialSetup() {
+      var u1Name = (document.getElementById('u1Name').value || '').trim();
+      var u1Pass = (document.getElementById('u1Pass').value || '').trim();
+      var u2Name = (document.getElementById('u2Name').value || '').trim();
+      var u2Pass = (document.getElementById('u2Pass').value || '').trim();
+      state.authError = '';
+      state.authBusy = true;
+      renderAuthScreen();
+      try {
+        var res = await apiRequest('setupPasscodes', {
+          user1Name: u1Name,
+          user1Passcode: u1Pass,
+          user2Name: u2Name,
+          user2Passcode: u2Pass
+        });
+        state.authBusy = false;
+        if (!res.ok) {
+          state.authError = res.error || '初始化失败';
+          renderAuthScreen();
+          return;
+        }
+        persistToken(res.token, true);
+        await loadAppData();
+      } catch (e) {
+        state.authBusy = false;
+        state.authError = e.message || '连接后端失败';
+        renderAuthScreen();
+      }
+    }
+
+    async function submitLogin() {
+      var pass = (document.getElementById('loginPassInput').value || '').trim();
+      var remember = !!(document.getElementById('rememberDeviceCheck') && document.getElementById('rememberDeviceCheck').checked);
+      if (!pass) {
+        state.authError = '请输入专属口令';
+        renderAuthScreen();
+        return;
+      }
+      state.authError = '';
+      state.authBusy = true;
+      renderAuthScreen();
+      try {
+        var res = await apiRequest('login', { passcode: pass });
+        state.authBusy = false;
+        if (!res.ok) {
+          if (res.code === 'NOT_INITIALIZED') {
+            state.authMode = 'setup';
+            state.authError = '';
+            renderAuthScreen();
+            return;
+          }
+          state.authError = res.error || '口令验证失败';
+          renderAuthScreen();
+          return;
+        }
+        persistToken(res.token, remember);
+        await loadAppData();
+      } catch (e) {
+        state.authBusy = false;
+        if (e.message !== 'UNAUTHORIZED') {
+          state.authError = e.message || '网络异常，请稍后再试';
+          renderAuthScreen();
+        }
+      }
+    }
+
+    async function handleLogout(revokeAll) {
+      setSaving(true);
+      try {
+        await apiRequest(revokeAll ? 'revokeAllSessions' : 'logout', {});
+      } catch (e) {}
+      setSaving(false);
+      clearSessionAndLock(revokeAll ? '已强制所有设备下线，请重新输入口令' : '已安全退出登录');
+    }
+
+    /* ==================== 视图切换与弹窗 ==================== */
+    function openMenu() {
+      updateInstallMenuVisibility();
+      document.getElementById('menuModal').classList.remove('hidden');
+    }
+    function closeMenu() { document.getElementById('menuModal').classList.add('hidden'); }
+    function closeFutureModal() { document.getElementById('futureModal').classList.add('hidden'); }
+
+    function openHistoryModal(type) {
+      var list = state.history.filter(function (h) { return h.type === type; });
+      var unit = type === 'food' ? 'g' : '天';
+      document.getElementById('historyModalTitle').textContent = type === 'food' ? '猫粮库存更新记录' : '猫草更新记录';
+      var body = document.getElementById('historyModalBody');
+      if (!list.length) {
+        body.innerHTML = '<div style="text-align:center; padding:32px 0; opacity:0.4; font-weight:800;">暂无更新记录</div>';
+      } else {
+        body.innerHTML = list.map(function (item) {
+          var chgHtml = '';
+          if (item.change !== undefined && item.change !== 0) {
+            var pos = item.change > 0;
+            chgHtml = '<div style="padding:4px 8px; border-radius:8px; font-size:12px; font-weight:900; background:' +
+              (pos ? 'rgba(120,200,160,0.14)' : 'rgba(255,183,197,0.22)') + '; color:' +
+              (pos ? '#5ea885' : '#e11d48') + ';">' + (pos ? '+' : '') + item.change + unit + '</div>';
+          }
+          return '<div class="ac-card" style="padding:12px; display:flex; align-items:center; justify-content:space-between;">' +
+            '<div style="display:flex; flex-direction:column;">' +
+              '<span style="font-size:10px; font-weight:800; opacity:0.42;">' + escapeHtml(formatFullDateTime(item.date)) + '</span>' +
+              '<span style="font-weight:800; margin-top:2px;">更新后: ' + item.value + unit + '</span>' +
+            '</div>' + chgHtml + '</div>';
+        }).join('');
+      }
+      document.getElementById('historyModal').classList.remove('hidden');
+    }
+    function closeHistoryModal() { document.getElementById('historyModal').classList.add('hidden'); }
+
+    function goViewFromMenu(viewName) {
+      closeMenu();
+      navigate(viewName);
+    }
+
+    function navigate(viewName) {
+      state.view = viewName;
+      if (viewName === 'food_inventory') {
+        state.invForm = { foodCurrent: state.inventory.foodCurrent, foodMax: state.inventory.foodMax };
+      } else if (viewName === 'grass_inventory') {
+        state.invForm = { grassRemaining: state.inventory.grassRemaining, grassMax: state.inventory.grassMax };
+      } else if (viewName === 'weight_management') {
+        state.weightForm.date = toDateStr(new Date());
+        if (state.weightData.length > 0) state.weightForm.weight = Number(state.weightData[0].weight) || 5.000;
+      } else if (viewName === 'settings') {
+        state.settingsInput = state.settings.displayName || '';
+      }
+      render();
+    }
+
+    function handleDateClick(dateStr) {
+      if (dateStr > toDateStr(new Date())) {
+        document.getElementById('futureModal').classList.remove('hidden');
+        return;
+      }
+      state.selectedDateStr = dateStr;
+      var existingBasic = state.basicData.find(function (d) { return d.date === dateStr; });
+      var existingAbnormal = state.abnormalData.find(function (d) { return d.date === dateStr; });
+      state.form = {
+        date: dateStr,
+        existingFoodGrams: existingBasic ? existingBasic.foodGrams : '',
+        recordFood: !!(existingBasic && existingBasic.foodGrams),
+        feedings: parseFeedings(existingBasic ? existingBasic.foodGrams : ''),
+        catGrass: !!(existingBasic && existingBasic.catGrass),
+        waterChanged: !!(existingBasic && existingBasic.waterChanged),
+        brushedTeeth: !!(existingBasic && existingBasic.brushedTeeth),
+        urinated: !!(existingBasic && existingBasic.urinated),
+        defecated: !!(existingBasic && existingBasic.defecated),
+        kneaded: !!(existingBasic && existingBasic.kneaded),
+        memo: existingBasic ? (existingBasic.memo || '') : '',
+        vomited: !!(existingAbnormal && existingAbnormal.vomited),
+        description: existingAbnormal ? (existingAbnormal.description || '') : ''
+      };
+      state.view = 'basic';
+      render();
+    }
+
+    function changeMonth(delta) {
+      var d = new Date(state.currentYear, state.currentMonth + delta, 1);
+      state.currentYear = d.getFullYear();
+      state.currentMonth = d.getMonth();
+      render();
+    }
+
+    /* ==================== 主渲染分发 ==================== */
+    function render() {
+      var root = document.getElementById('appRoot');
+      if (state.view === 'calendar') {
+        root.innerHTML = renderCalendarView();
+      } else if (state.view === 'basic') {
+        root.innerHTML = renderBasicFormView();
+      } else if (state.view === 'food_inventory') {
+        root.innerHTML = renderFoodInventoryView();
+      } else if (state.view === 'grass_inventory') {
+        root.innerHTML = renderGrassInventoryView();
+      } else if (state.view === 'memo_list') {
+        root.innerHTML = renderMemoListView();
+      } else if (state.view === 'weight_management') {
+        root.innerHTML = renderWeightView();
+        if (state.weightForm.showTrend) requestAnimationFrame(drawWeightChart);
+      } else if (state.view === 'settings') {
+        root.innerHTML = renderSettingsView();
+      }
+    }
+
+    /* ==================== 1. 日历主页面 ==================== */
+    function renderCalendarView() {
+      var inv = state.inventory;
+      var foodPct = inv.foodMax > 0 ? Math.min(100, Math.max(0, (inv.foodCurrent / inv.foodMax) * 100)) : 0;
+      var grassPct = inv.grassMax > 0 ? Math.min(100, Math.max(0, (inv.grassRemaining / inv.grassMax) * 100)) : 0;
+      var foodColor = foodPct > 50 ? 'var(--ac-green)' : (foodPct > 20 ? 'var(--ac-yellow)' : 'var(--ac-pink)');
+      var grassColor = grassPct > 50 ? 'var(--ac-green)' : (grassPct > 20 ? 'var(--ac-yellow)' : 'var(--ac-pink)');
+
+      var basicMap = {};
+      state.basicData.forEach(function (b) { basicMap[b.date] = b; });
+      var abnMap = {};
+      state.abnormalData.forEach(function (a) { abnMap[a.date] = a; });
+
+      var firstDay = new Date(state.currentYear, state.currentMonth, 1).getDay();
+      var daysInMonth = new Date(state.currentYear, state.currentMonth + 1, 0).getDate();
+      var todayStr = toDateStr(new Date());
+
+      var cellsHtml = ['日', '一', '二', '三', '四', '五', '六'].map(function (w) {
+        return '<div class="cal-weekday">' + w + '</div>';
+      }).join('');
+
+      for (var e = 0; e < firstDay; e++) cellsHtml += '<div></div>';
+
+      for (var day = 1; day <= daysInMonth; day++) {
+        var ds = state.currentYear + '-' + pad2(state.currentMonth + 1) + '-' + pad2(day);
+        var basic = basicMap[ds];
+        var abn = abnMap[ds];
+        var isToday = ds === todayStr;
+        var isPast = ds < todayStr;
+        var hasData = !!basic || !!abn;
+        var isVomit = !!(abn && abn.vomited);
+        var hasBrushed = !!(basic && basic.brushedTeeth);
+        var hasKneaded = !!(basic && basic.kneaded);
+
+        var cellCls = 'ac-oval day-cell';
+        if (isToday) cellCls += ' is-today';
+        if (isVomit) cellCls += ' is-vomit';
+        else if (hasBrushed) cellCls += ' is-brushed';
+
+        var badges = '';
+        if (hasBrushed) badges += '<div class="corner-badge right">' + iconSvg('tooth', 13) + '</div>';
+        if (hasKneaded) badges += '<div class="corner-badge left">' + iconSvg('paw', 13) + '</div>';
+
+        var inner = '';
+        if (hasData) {
+          var totalG = basic ? calculateTotalGrams(basic.foodGrams) : 0;
+          var foodLabel = totalG > 0 ? (totalG + 'g') : '-';
+          inner =
+            '<div class="day-data">' +
+              '<div class="day-emotion">' +
+                (isVomit ? iconSvg('frown', 19, 'color:#ef4444;') : iconSvg('smile', 19, 'color:var(--ac-green);')) +
+              '</div>' +
+              '<div class="day-row2">' +
+                '<span class="day-food-text">' + foodLabel + '</span>' +
+                '<span style="display:inline-flex;">' +
+                  (basic && basic.catGrass ? iconSvg('sprout', 17, 'color:#16a34a;') : '<span class="empty-dot"></span>') +
+                '</span>' +
+              '</div>' +
+              '<div class="day-row3">' +
+                (basic && basic.urinated ? iconSvg('droplets', 16, 'color:#eab308;') : '<span class="empty-dot"></span>') +
+                (basic && basic.defecated ? iconSvg('poop', 16, 'color:#78350f;') : '<span class="empty-dot"></span>') +
+              '</div>' +
+            '</div>';
+        } else if (isPast) {
+          inner = '<div class="past-warn">' + iconSvg('alert', 15) + '</div>';
+        }
+
+        cellsHtml +=
+          '<div class="day-wrapper">' +
+            badges +
+            '<div class="' + cellCls + '" onclick="handleDateClick(\'' + ds + '\')">' +
+              '<span class="day-num">' + day + '</span>' +
+              inner +
+            '</div>' +
+          '</div>';
+      }
+
+      var installBarHtml = (canShowInstallUI() && !state.installBannerDismissed)
+        ? '<div class="install-bar">' +
+            '<div style="display:flex; align-items:center; gap:8px; font-size:12px; font-weight:800;">' +
+              '<span style="color:var(--ac-green); display:inline-flex;">' + iconSvg('phone', 18) + '</span>' +
+              '<span>添加到桌面，开启全屏模式</span>' +
+            '</div>' +
+            '<div style="display:flex; align-items:center; gap:6px;">' +
+              '<button onclick="triggerInstallFlow()" style="background:var(--ac-green); color:#fff; border-radius:999px; padding:5px 11px; font-size:11px; font-weight:800;">去设置</button>' +
+              '<button onclick="dismissInstallBanner()" style="padding:4px; opacity:0.45;">' + iconSvg('x', 15) + '</button>' +
+            '</div>' +
+          '</div>'
+        : '';
+
+      return '' +
+        '<div class="view-screen no-slide">' +
+          '<div class="cal-header">' +
+            '<div style="position:absolute; inset:0; pointer-events:none; opacity:0.06; display:flex; align-items:flex-end; justify-content:space-around;">' +
+              '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0ea5e9" stroke-width="2"><path d="M2 18c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></svg>' +
+              '<svg width="30" height="30" viewBox="0 0 24 24" fill="#fde047" style="margin-bottom:14px;"><circle cx="12" cy="12" r="10"/></svg>' +
+            '</div>' +
+            '<div class="walking-cat-layer">' +
+              '<svg width="100%" height="100%" viewBox="0 0 500 100" preserveAspectRatio="xMidYMid meet">' +
+                '<g class="walk-stop-journey"><g class="body-bob">' +
+                  '<path d="M 15 50 Q -5 30 10 15" class="cat-line tail-wag-slow" />' +
+                  '<line x1="25" y1="60" x2="20" y2="75" class="cat-line leg-1" />' +
+                  '<line x1="35" y1="60" x2="35" y2="75" class="cat-line leg-2" />' +
+                  '<rect x="20" y="45" width="45" height="18" rx="9" class="cat-line" fill="#ffffff" />' +
+                  '<line x1="50" y1="60" x2="45" y2="75" class="cat-line leg-3" />' +
+                  '<line x1="60" y1="60" x2="65" y2="75" class="cat-line leg-4" />' +
+                  '<g>' +
+                    '<circle cx="72" cy="40" r="14" class="cat-line" fill="#ffffff" />' +
+                    '<polygon points="63,30 60,16 70,26" class="cat-line" fill="#ffffff" />' +
+                    '<polygon points="81,30 84,16 74,26" class="cat-line" fill="#ffffff" />' +
+                    '<circle cx="67" cy="38" r="2" fill="#333333" />' +
+                    '<circle cx="77" cy="38" r="2" fill="#333333" />' +
+                    '<circle cx="72" cy="43" r="1.5" fill="#333333" />' +
+                  '</g>' +
+                '</g></g>' +
+              '</svg>' +
+            '</div>' +
+            '<div class="cal-header-row">' +
+              '<div class="hp-block" onclick="navigate(\'food_inventory\')">' +
+                '<div class="hp-label">' + iconSvg('utensils', 12) + '<span>Food</span></div>' +
+                '<div class="hp-track"><div class="hp-fill" style="width:' + foodPct + '%; background:' + foodColor + ';"></div></div>' +
+                '<div class="hp-sub">' + inv.foodCurrent + 'g</div>' +
+              '</div>' +
+              '<div class="month-nav">' +
+                '<button class="month-btn" onclick="changeMonth(-1)">' + iconSvg('chevLeft', 20) + '</button>' +
+                '<button class="month-center" onclick="openMenu()">' +
+                  '<div class="month-paw-bg">' + iconSvg('paw', 56) + '</div>' +
+                  '<span class="month-year">' + state.currentYear + '</span>' +
+                  '<span class="month-num">' + (state.currentMonth + 1) + '月</span>' +
+                '</button>' +
+                '<button class="month-btn" onclick="changeMonth(1)">' + iconSvg('chevRight', 20) + '</button>' +
+              '</div>' +
+              '<div class="hp-block right" onclick="navigate(\'grass_inventory\')">' +
+                '<div class="hp-label"><span>Grass</span>' + iconSvg('sprout', 12) + '</div>' +
+                '<div class="hp-track"><div class="hp-fill" style="width:' + grassPct + '%; background:' + grassColor + ';"></div></div>' +
+                '<div class="hp-sub">' + inv.grassRemaining + 'd</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="cal-grid">' + cellsHtml + '</div>' +
+          installBarHtml +
+        '</div>';
+    }
+
+    /* ==================== 2. 每日基础 + 异常表单 ==================== */
+    function renderBasicFormView() {
+      var f = state.form;
+      var dObj = parseDateStr(f.date);
+      var title = (dObj.getMonth() + 1) + '月' + dObj.getDate() + '日 (' + getDayOfWeek(dObj) + ')';
+
+      var feedingsHtml = '';
+      if (f.recordFood) {
+        var rows = f.feedings.map(function (item, idx) {
+          var delBtn = f.feedings.length > 1
+            ? '<button class="feeding-del" onclick="removeFeeding(' + idx + ')">' + iconSvg('x', 13) + '</button>'
+            : '';
+          return '<div class="feeding-row">' +
+            delBtn +
+            '<div style="display:flex; align-items:center; gap:8px; flex:1;">' +
+              '<span style="color:var(--ac-blue); display:inline-flex;">' + iconSvg('clock', 22) + '</span>' +
+              '<input type="time" class="time-input" value="' + escapeHtml(item.time) + '" onchange="updateFeedingTime(' + idx + ', this.value)" />' +
+            '</div>' +
+            '<div style="display:flex; align-items:center; gap:8px;">' +
+              '<button class="round-step minus" onclick="stepFeedingGrams(' + idx + ', -5)">-</button>' +
+              '<div style="width:44px; text-align:center; font-size:16px; font-weight:900;">' + item.grams + 'g</div>' +
+              '<button class="round-step plus" onclick="stepFeedingGrams(' + idx + ', 5)">+</button>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+
+        feedingsHtml =
+          '<div class="feedings-panel">' +
+            '<div style="display:flex; align-items:center; justify-content:space-between; padding-top:12px;">' +
+              '<span style="font-size:12px; font-weight:800; opacity:0.6; letter-spacing:0.05em;">喂食明细</span>' +
+              '<button class="add-circle-btn" onclick="addFeeding()">' + iconSvg('plus', 18) + '</button>' +
+            '</div>' +
+            rows +
+          '</div>';
+      }
+
+      function renderCheckbox(key, label, iconName, color, extraCls) {
+        var checked = !!f[key];
+        return '<div class="ac-card checkbox-card ' + (checked ? 'checked ' : '') + (extraCls || '') + '" onclick="toggleBasicFlag(\'' + key + '\')">' +
+          '<div style="display:flex; align-items:center; gap:12px;">' +
+            '<span style="color:' + color + '; display:inline-flex;">' + iconSvg(iconName, 24) + '</span>' +
+            '<span style="font-size:17px; font-weight:800;">' + label + '</span>' +
+          '</div>' +
+          '<div class="check-box-icon">' + (checked ? iconSvg('check', 18) : '') + '</div>' +
+        '</div>';
+      }
+
+      return '' +
+        '<div class="view-screen">' +
+          '<div class="sub-header">' +
+            '<button class="hdr-btn back" onclick="navigate(\'calendar\')">' + iconSvg('arrowLeft', 22) + ' 返回</button>' +
+            '<h2>' + title + '</h2>' +
+            '<button class="hdr-btn save" onclick="submitBasicForm()">' + iconSvg('check', 22) + ' 保存</button>' +
+          '</div>' +
+          '<div class="scroll-area">' +
+            '<div class="form-body">' +
+              '<div class="ac-card food-card ' + (f.recordFood ? 'active' : '') + '">' +
+                '<div class="food-card-head">' +
+                  '<div style="display:flex; align-items:center; gap:10px; cursor:pointer;" onclick="toggleRecordFood()">' +
+                    iconSvg('utensils', 22) +
+                    '<span style="font-size:17px; font-weight:800;">猫粮记录</span>' +
+                  '</div>' +
+                  '<div class="slide-switch ' + (f.recordFood ? 'on' : '') + '" onclick="toggleRecordFood()">' +
+                    '<div class="slide-thumb"></div>' +
+                    '<button type="button" class="slide-opt off" onclick="event.stopPropagation(); setRecordFood(false)">没有加粮</button>' +
+                    '<button type="button" class="slide-opt on" onclick="event.stopPropagation(); setRecordFood(true)">加粮</button>' +
+                  '</div>' +
+                '</div>' +
+                feedingsHtml +
+              '</div>' +
+
+              '<div style="display:flex; flex-direction:column; gap:12px;">' +
+                renderCheckbox('catGrass', '猫草', 'sprout', '#16a34a') +
+                renderCheckbox('waterChanged', '换水', 'droplets', '#60a5fa') +
+                renderCheckbox('brushedTeeth', '刷牙', 'tooth', '#60a5fa') +
+                renderCheckbox('urinated', '嘘嘘', 'droplets', '#eab308') +
+                renderCheckbox('defecated', '拉臭', 'poop', '#78350f') +
+                renderCheckbox('kneaded', '冲冲', 'paw', '#f472b6') +
+              '</div>' +
+
+              '<div class="ac-card" style="padding:16px; display:flex; flex-direction:column; gap:10px;">' +
+                '<div style="display:flex; align-items:center; gap:10px;">' +
+                  '<span style="opacity:0.6; display:inline-flex;">' + iconSvg('edit', 22) + '</span>' +
+                  '<label style="font-size:17px; font-weight:800;">备注 (Memo)</label>' +
+                '</div>' +
+                '<textarea class="ac-textarea" rows="4" placeholder="记录今天的其他小事..." oninput="state.form.memo = this.value">' + escapeHtml(f.memo) + '</textarea>' +
+              '</div>' +
+
+              '<div style="padding-top:16px; border-top:4px solid var(--ac-border); display:flex; flex-direction:column; gap:14px;">' +
+                '<div style="display:flex; align-items:center; gap:10px; color:#ef4444;">' +
+                  iconSvg('alert', 22) +
+                  '<label style="font-size:17px; font-weight:800;">异常信息 (Abnormal)</label>' +
+                '</div>' +
+                renderCheckbox('vomited', '吐吐', 'frown', '#ef4444', 'pink-style') +
+                '<div class="ac-card" style="padding:16px; display:flex; flex-direction:column; gap:8px;">' +
+                  '<label style="font-weight:800;">详细描述</label>' +
+                  '<textarea class="ac-textarea" rows="5" placeholder="请输入猫咪身体的异常状况..." oninput="state.form.description = this.value">' + escapeHtml(f.description) + '</textarea>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+    }
+
+    function toggleRecordFood() { state.form.recordFood = !state.form.recordFood; render(); }
+    function setRecordFood(val) { state.form.recordFood = val; render(); }
+    function addFeeding() { state.form.feedings.push({ time: getNowTimeStr(), grams: 30 }); render(); }
+    function removeFeeding(idx) { if (state.form.feedings.length <= 1) return; state.form.feedings.splice(idx, 1); render(); }
+    function updateFeedingTime(idx, val) { if (state.form.feedings[idx]) state.form.feedings[idx].time = val; }
+    function stepFeedingGrams(idx, delta) {
+      if (!state.form.feedings[idx]) return;
+      state.form.feedings[idx].grams = Math.max(0, (parseInt(state.form.feedings[idx].grams, 10) || 0) + delta);
+      render();
+    }
+    function toggleBasicFlag(key) { state.form[key] = !state.form[key]; render(); }
+
+    async function submitBasicForm() {
+      var f = state.form;
+      var oldBasic = state.basicData.find(function (d) { return d.date === f.date; });
+      var oldAbnormal = state.abnormalData.find(function (d) { return d.date === f.date; });
+
+      var finalFoodStr = f.recordFood ? serializeFeedings(f.feedings) : (f.existingFoodGrams || '');
+      var oldGrams = oldBasic ? calculateTotalGrams(oldBasic.foodGrams) : 0;
+      var newGrams = calculateTotalGrams(finalFoodStr);
+      var foodDelta = newGrams - oldGrams;
+
+      var nowIso = new Date().toISOString();
+      var modifierId = getCurrentModifierId();
+
+      var updatedBasic = {
+        date: f.date,
+        foodGrams: finalFoodStr,
+        catGrass: f.catGrass,
+        waterChanged: f.waterChanged,
+        brushedTeeth: f.brushedTeeth,
+        urinated: f.urinated,
+        defecated: f.defecated,
+        kneaded: f.kneaded,
+        memo: f.memo,
+        lastModifiedBy: oldBasic ? (oldBasic.lastModifiedBy || '') : '',
+        lastModifiedAt: oldBasic ? (oldBasic.lastModifiedAt || '') : ''
+      };
+      if ((oldBasic ? (oldBasic.memo || '') : '') !== f.memo) {
+        updatedBasic.lastModifiedBy = modifierId;
+        updatedBasic.lastModifiedAt = nowIso;
+      }
+
+      var updatedAbnormal = {
+        date: f.date,
+        vomited: f.vomited,
+        description: f.description,
+        lastModifiedBy: oldAbnormal ? (oldAbnormal.lastModifiedBy || '') : '',
+        lastModifiedAt: oldAbnormal ? (oldAbnormal.lastModifiedAt || '') : ''
+      };
+      if ((oldAbnormal ? (oldAbnormal.description || '') : '') !== f.description) {
+        updatedAbnormal.lastModifiedBy = modifierId;
+        updatedAbnormal.lastModifiedAt = nowIso;
+      }
+
+      setSaving(true);
+      try {
+        var res = await apiRequest('saveCombinedRecord', {
+          basic: updatedBasic,
+          abnormal: updatedAbnormal,
+          foodDelta: foodDelta
+        });
+        if (!res.ok) throw new Error(res.error || '保存失败');
+
+        var bIdx = state.basicData.findIndex(function (x) { return x.date === f.date; });
+        if (bIdx !== -1) state.basicData[bIdx] = updatedBasic;
+        else state.basicData.push(updatedBasic);
+
+        var aIdx = state.abnormalData.findIndex(function (x) { return x.date === f.date; });
+        if (aIdx !== -1) state.abnormalData[aIdx] = updatedAbnormal;
+        else state.abnormalData.push(updatedAbnormal);
+
+        if (res.inventory) state.inventory = res.inventory;
+        state.view = 'calendar';
+        render();
+        showToast('已同步到 Google 表格 ✓');
+      } catch (e) {
+        if (e.message !== 'UNAUTHORIZED') showToast('保存失败：' + e.message);
+      } finally {
+        setSaving(false);
+      }
+    }
+
+    /* ==================== 3 & 4. 猫粮 / 猫草库存管理 ==================== */
+    function renderFoodInventoryView() {
+      var cur = state.invForm.foodCurrent;
+      var max = state.invForm.foodMax;
+      return '' +
+        '<div class="view-screen">' +
+          '<div class="sub-header">' +
+            '<button class="hdr-btn back" onclick="navigate(\'calendar\')">' + iconSvg('arrowLeft', 22) + ' 返回</button>' +
+            '<h2>猫粮库存管理</h2>' +
+            '<button class="hdr-btn save" onclick="submitFoodInventory()">' + iconSvg('check', 22) + ' 保存</button>' +
+          '</div>' +
+          '<div class="scroll-area"><div class="form-body">' +
+            '<div style="text-align:center;">' +
+              '<div style="width:64px; height:64px; border-radius:999px; background:rgba(120,200,160,0.2); color:var(--ac-green); display:flex; align-items:center; justify-content:center; margin:0 auto 10px;">' + iconSvg('utensils', 30) + '</div>' +
+              '<div style="font-size:13px; font-weight:800; opacity:0.6;">当前库存状态</div>' +
+              '<div style="display:flex; align-items:center; justify-content:center; gap:14px; margin-top:6px;">' +
+                '<div style="font-size:32px; font-weight:900;">' + cur + ' <span style="font-size:18px;">g</span></div>' +
+                '<button onclick="openHistoryModal(\'food\')" style="width:36px; height:36px; border-radius:999px; background:#fff; border:2px solid var(--ac-border); display:flex; align-items:center; justify-content:center;">' + iconSvg('clock', 18) + '</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ac-card" style="padding:16px; display:flex; flex-direction:column; gap:12px;">' +
+              '<label style="font-size:17px; font-weight:800;">更新现有量 (Current Stock)</label>' +
+              '<div class="inv-stepper">' +
+                '<button class="sq-step minus" onclick="stepInv(\'foodCurrent\', -100, 0)">-</button>' +
+                '<input type="number" class="big-num-input" value="' + cur + '" onchange="setInvVal(\'foodCurrent\', this.value, 0)" />' +
+                '<button class="sq-step plus" onclick="stepInv(\'foodCurrent\', 100, 0)">+</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ac-card" style="padding:16px; display:flex; flex-direction:column; gap:12px;">' +
+              '<label style="font-size:17px; font-weight:800;">最大容量 (Max Capacity)</label>' +
+              '<div class="inv-stepper">' +
+                '<button class="sq-step minus" onclick="stepInv(\'foodMax\', -100, 100)">-</button>' +
+                '<input type="number" class="big-num-input" value="' + max + '" onchange="setInvVal(\'foodMax\', this.value, 100)" />' +
+                '<button class="sq-step plus" onclick="stepInv(\'foodMax\', 100, 100)">+</button>' +
+              '</div>' +
+              '<div style="font-size:10px; font-weight:800; opacity:0.42; text-align:center;">用于计算主页进度条的百分比</div>' +
+            '</div>' +
+          '</div></div>' +
+        '</div>';
+    }
+
+    function renderGrassInventoryView() {
+      var rem = state.invForm.grassRemaining;
+      var max = state.invForm.grassMax;
+      return '' +
+        '<div class="view-screen">' +
+          '<div class="sub-header">' +
+            '<button class="hdr-btn back" onclick="navigate(\'calendar\')">' + iconSvg('arrowLeft', 22) + ' 返回</button>' +
+            '<h2>猫草有效天数</h2>' +
+            '<button class="hdr-btn save" onclick="submitGrassInventory()">' + iconSvg('check', 22) + ' 保存</button>' +
+          '</div>' +
+          '<div class="scroll-area"><div class="form-body">' +
+            '<div style="text-align:center;">' +
+              '<div style="width:64px; height:64px; border-radius:999px; background:rgba(249,217,118,0.25); color:#eab308; display:flex; align-items:center; justify-content:center; margin:0 auto 10px;">' + iconSvg('sprout', 30) + '</div>' +
+              '<div style="font-size:13px; font-weight:800; opacity:0.6;">预计剩余有效天数</div>' +
+              '<div style="display:flex; align-items:center; justify-content:center; gap:14px; margin-top:6px;">' +
+                '<div style="font-size:32px; font-weight:900;">' + rem + ' <span style="font-size:18px;">天</span></div>' +
+                '<button onclick="openHistoryModal(\'grass\')" style="width:36px; height:36px; border-radius:999px; background:#fff; border:2px solid var(--ac-border); display:flex; align-items:center; justify-content:center;">' + iconSvg('clock', 18) + '</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ac-card" style="padding:16px; display:flex; flex-direction:column; gap:12px;">' +
+              '<label style="font-size:17px; font-weight:800;">更新剩余天数 (Remaining Days)</label>' +
+              '<div class="inv-stepper">' +
+                '<button class="sq-step minus" onclick="stepInv(\'grassRemaining\', -1, 0)">-</button>' +
+                '<input type="number" class="big-num-input" value="' + rem + '" onchange="setInvVal(\'grassRemaining\', this.value, 0)" />' +
+                '<button class="sq-step plus" onclick="stepInv(\'grassRemaining\', 1, 0)">+</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="ac-card" style="padding:16px; display:flex; flex-direction:column; gap:12px;">' +
+              '<label style="font-size:17px; font-weight:800;">设置初始总天数 (Total Days)</label>' +
+              '<div class="inv-stepper">' +
+                '<button class="sq-step minus" onclick="stepInv(\'grassMax\', -1, 1)">-</button>' +
+                '<input type="number" class="big-num-input" value="' + max + '" onchange="setInvVal(\'grassMax\', this.value, 1)" />' +
+                '<button class="sq-step plus" onclick="stepInv(\'grassMax\', 1, 1)">+</button>' +
+              '</div>' +
+              '<div style="font-size:10px; font-weight:800; opacity:0.42; text-align:center;">用于计算主页进度条的百分比</div>' +
+            '</div>' +
+          '</div></div>' +
+        '</div>';
+    }
+
+    function stepInv(field, delta, minVal) { state.invForm[field] = Math.max(minVal, (parseInt(state.invForm[field], 10) || 0) + delta); render(); }
+    function setInvVal(field, val, minVal) { var n = parseInt(val, 10); state.invForm[field] = isNaN(n) ? minVal : Math.max(minVal, n); render(); }
+
+    function submitFoodInventory() {
+      saveInventoryPayload({
+        foodCurrent: state.invForm.foodCurrent,
+        foodMax: state.invForm.foodMax,
+        grassRemaining: state.inventory.grassRemaining,
+        grassMax: state.inventory.grassMax
+      });
+    }
+    function submitGrassInventory() {
+      saveInventoryPayload({
+        foodCurrent: state.inventory.foodCurrent,
+        foodMax: state.inventory.foodMax,
+        grassRemaining: state.invForm.grassRemaining,
+        grassMax: state.invForm.grassMax
+      });
+    }
+    async function saveInventoryPayload(payload) {
+      setSaving(true);
+      try {
+        var res = await apiRequest('saveInventory', payload);
+        if (!res.ok) throw new Error(res.error || '保存失败');
+        if (res.inventory) state.inventory = res.inventory;
+        if (res.history) state.history = res.history;
+        state.view = 'calendar';
+        render();
+        showToast('库存已更新 ✓');
+      } catch (e) {
+        if (e.message !== 'UNAUTHORIZED') showToast('保存失败：' + e.message);
+      } finally {
+        setSaving(false);
+      }
+    }
+
+    /* ==================== 5. 每日 Memo 列表 ==================== */
+    function renderMemoListView() {
+      var items = [];
+      state.basicData.forEach(function (d) {
+        if (d.memo && d.memo.trim()) items.push({ date: d.date, memo: d.memo, type: 'basic', lastModifiedBy: d.lastModifiedBy, lastModifiedAt: d.lastModifiedAt });
+      });
+      state.abnormalData.forEach(function (d) {
+        if (d.description && d.description.trim()) items.push({ date: d.date, memo: d.description, type: 'abnormal', lastModifiedBy: d.lastModifiedBy, lastModifiedAt: d.lastModifiedAt });
+      });
+      items.sort(function (a, b) { return b.date.localeCompare(a.date); });
+
+      var listHtml = !items.length
+        ? '<div style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding:80px 0; opacity:0.4;"><div style="opacity:0.4; margin-bottom:12px;">' + iconSvg('edit', 46) + '</div><div style="font-weight:800;">还没有记录任何备注哦 🐾</div></div>'
+        : items.map(function (item) {
+            var isAbn = item.type === 'abnormal';
+            var meta = item.lastModifiedBy
+              ? '<div style="padding-top:8px; margin-top:8px; border-top:1px solid rgba(139,90,43,0.08); display:flex; justify-content:space-between; font-size:10px; font-weight:800; opacity:0.4;"><span>By: ' + escapeHtml(item.lastModifiedBy.split('@')[0]) + '</span><span>' + escapeHtml(formatShortDateTime(item.lastModifiedAt)) + '</span></div>'
+              : '';
+            return '<div class="ac-card" style="padding:16px;' + (isAbn ? ' background:rgba(249,217,118,0.22); border-color:var(--ac-yellow);' : '') + '">' +
+              '<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">' +
+                '<span style="font-size:12px; font-weight:900; opacity:0.45;">' + escapeHtml(item.date) + '</span>' +
+                (isAbn ? '<span style="font-size:10px; font-weight:800; padding:2px 6px; border-radius:6px; background:var(--ac-yellow);">ABNORMAL</span>' : '') +
+              '</div>' +
+              '<div style="font-size:14px; font-weight:600; line-height:1.6; white-space:pre-wrap;">' + escapeHtml(item.memo) + '</div>' +
+              meta +
+            '</div>';
+          }).join('');
+
+      return '' +
+        '<div class="view-screen">' +
+          '<div class="sub-header">' +
+            '<button class="hdr-btn back" onclick="navigate(\'calendar\')">' + iconSvg('arrowLeft', 22) + ' 返回</button>' +
+            '<h2>每日 Memo</h2>' +
+            '<div style="width:48px;"></div>' +
+          '</div>' +
+          '<div class="scroll-area" style="padding:16px; display:flex; flex-direction:column; gap:12px;">' + listHtml + '</div>' +
+        '</div>';
+    }
+
+    /* ==================== 6. 体重管理 + 固定 Y 轴可拖拽折线图 ==================== */
+    function buildWeightChartSeries() {
+      if (!state.weightData.length) return [];
+      var sorted = state.weightData.slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
+      var firstD = parseDateStr(sorted[0].date);
+      var lastD = parseDateStr(sorted[sorted.length - 1].date);
+
+      var points = [];
+      if (state.weightForm.trendView === 'week') {
+        var cur = new Date(firstD.getFullYear(), firstD.getMonth(), firstD.getDate() - firstD.getDay());
+        var endLimit = new Date(lastD.getFullYear(), lastD.getMonth(), lastD.getDate() - lastD.getDay());
+        while (cur <= endLimit) {
+          var weekStart = new Date(cur.getTime());
+          var weekEnd = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 6);
+          var inWeek = sorted.filter(function (item) {
+            var d = parseDateStr(item.date);
+            return d >= weekStart && d <= weekEnd;
+          });
+          var avg = inWeek.length ? parseFloat((inWeek.reduce(function (s, x) { return s + Number(x.weight); }, 0) / inWeek.length).toFixed(3)) : null;
+          points.push({ name: pad2(weekStart.getMonth() + 1) + '/' + pad2(weekStart.getDate()), fullDate: toDateStr(weekStart) + ' 周', weight: avg });
+          cur = new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + 7);
+        }
+      } else {
+        var cm = new Date(firstD.getFullYear(), firstD.getMonth(), 1);
+        var lm = new Date(lastD.getFullYear(), lastD.getMonth(), 1);
+        while (cm <= lm) {
+          var y = cm.getFullYear();
+          var m = cm.getMonth();
+          var inMonth = sorted.filter(function (item) {
+            var d = parseDateStr(item.date);
+            return d.getFullYear() === y && d.getMonth() === m;
+          });
+          var avgM = inMonth.length ? parseFloat((inMonth.reduce(function (s, x) { return s + Number(x.weight); }, 0) / inMonth.length).toFixed(3)) : null;
+          points.push({ name: y + '/' + pad2(m + 1), fullDate: y + '-' + pad2(m + 1), weight: avgM });
+          cm = new Date(y, m + 1, 1);
+        }
+      }
+      return points;
+    }
+
+    function renderWeightView() {
+      var wf = state.weightForm;
+      var trendCardHtml = wf.showTrend
+        ? '<div class="ac-card" style="padding:14px; display:flex; flex-direction:column; gap:12px;">' +
+            '<div style="display:flex; align-items:center; justify-content:space-between; padding:0 4px;">' +
+              '<div class="seg-control">' +
+                '<button class="seg-btn ' + (wf.trendView === 'week' ? 'active' : '') + '" onclick="setTrendView(\'week\')">周</button>' +
+                '<button class="seg-btn ' + (wf.trendView === 'month' ? 'active' : '') + '" onclick="setTrendView(\'month\')">月</button>' +
+              '</div>' +
+              '<span style="font-size:10px; font-weight:800; opacity:0.45;">区间 4.7 - 5.4 kg</span>' +
+            '</div>' +
+            '<div class="chart-shell">' +
+              '<div id="weightYAxisBox" class="chart-yaxis"></div>' +
+              '<div id="weightScrollBox" class="chart-scroll"></div>' +
+              '<div id="weightTooltip" class="chart-tooltip hidden"></div>' +
+            '</div>' +
+            '<div style="font-size:10px; font-weight:800; opacity:0.42; text-align:center;">* 左右滑动查看更多趋势数据（点击数据点查看数值）</div>' +
+          '</div>'
+        : '';
+
+      var histHtml = !state.weightData.length
+        ? '<div class="ac-card" style="padding:28px; text-align:center; opacity:0.45; font-weight:800;">还没有体重记录哦 🐾</div>'
+        : state.weightData.map(function (item) {
+            var meta = item.lastModifiedBy
+              ? '<div style="padding-top:8px; margin-top:8px; border-top:1px solid rgba(139,90,43,0.08); display:flex; justify-content:space-between; font-size:10px; font-weight:800; opacity:0.38;"><span>By: ' + escapeHtml(item.lastModifiedBy.split('@')[0]) + '</span><span>' + escapeHtml(formatShortDateTime(item.lastModifiedAt)) + '</span></div>'
+              : '';
+            return '<div class="ac-card" style="padding:14px;">' +
+              '<div style="display:flex; align-items:center; justify-content:space-between;">' +
+                '<div style="display:flex; align-items:center; gap:12px;">' +
+                  '<div style="width:40px; height:40px; border-radius:999px; background:rgba(160,216,239,0.2); color:#38bdf8; display:flex; align-items:center; justify-content:center;">' + iconSvg('scale', 20) + '</div>' +
+                  '<span style="font-weight:800;">' + escapeHtml(item.date) + '</span>' +
+                '</div>' +
+                '<div style="font-size:20px; font-weight:900; font-variant-numeric:tabular-nums;">' + Number(item.weight).toFixed(3) + ' <span style="font-size:13px;">kg</span></div>' +
+              '</div>' +
+              meta +
+            '</div>';
+          }).join('');
+
+      return '' +
+        '<div class="view-screen">' +
+          '<div class="sub-header">' +
+            '<button class="hdr-btn back" onclick="navigate(\'calendar\')">' + iconSvg('arrowLeft', 22) + ' 返回</button>' +
+            '<h2>体重管理</h2>' +
+            '<button class="hdr-btn save" onclick="submitWeight()">' + iconSvg('check', 22) + ' 保存</button>' +
+          '</div>' +
+          '<div class="scroll-area"><div class="form-body">' +
+            '<div class="ac-card" style="padding:20px; display:flex; flex-direction:column; gap:18px; align-items:center;">' +
+              '<div style="display:flex; flex-direction:column; align-items:center; gap:8px;">' +
+                '<label style="font-size:13px; font-weight:900; opacity:0.6; letter-spacing:0.05em;">记录日期</label>' +
+                '<input type="date" value="' + escapeHtml(wf.date) + '" onchange="state.weightForm.date = this.value" style="background:rgba(253,246,227,0.6); border:2px solid var(--ac-border); border-radius:14px; padding:10px 14px; font-size:17px; font-weight:800; text-align:center; outline:none;" />' +
+              '</div>' +
+              '<div style="width:100%; display:flex; flex-direction:column; align-items:center; gap:16px;">' +
+                '<label style="font-size:13px; font-weight:900; opacity:0.6; letter-spacing:0.05em;">当前体重 (kg)</label>' +
+                '<div class="weight-num">' + wf.weight.toFixed(3) + ' <span style="font-size:20px;">kg</span></div>' +
+                '<div class="weight-step-grid">' +
+                  '<div class="weight-step-col"><button class="w-btn minus" onclick="stepWeight(-0.1)">-0.1</button><button class="w-btn plus" onclick="stepWeight(0.1)">+0.1</button></div>' +
+                  '<div class="weight-step-col"><button class="w-btn minus" onclick="stepWeight(-0.01)">-0.01</button><button class="w-btn plus" onclick="stepWeight(0.01)">+0.01</button></div>' +
+                  '<div class="weight-step-col"><button class="w-btn minus" onclick="stepWeight(-0.001)">-0.001</button><button class="w-btn plus" onclick="stepWeight(0.001)">+0.001</button></div>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div style="display:flex; flex-direction:column; gap:12px;">' +
+              '<div style="display:flex; align-items:center; justify-content:space-between; padding:0 4px;">' +
+                '<h3 style="margin:0; font-size:16px; font-weight:900;">体重趋势</h3>' +
+                '<button class="trend-toggle-btn ' + (wf.showTrend ? 'active' : '') + '" onclick="toggleWeightTrend()">' +
+                  iconSvg('trend', 14) + '<span>' + (wf.showTrend ? '隐藏图表' : '显示图表') + '</span>' +
+                '</button>' +
+              '</div>' +
+              trendCardHtml +
+            '</div>' +
+            '<div style="display:flex; flex-direction:column; gap:10px;">' +
+              '<h3 style="margin:0; padding:0 4px; font-size:16px; font-weight:900;">历史记录</h3>' +
+              histHtml +
+            '</div>' +
+          '</div></div>' +
+        '</div>';
+    }
+
+    function drawWeightChart() {
+      var yBox = document.getElementById('weightYAxisBox');
+      var scrollBox = document.getElementById('weightScrollBox');
+      if (!yBox || !scrollBox) return;
+
+      var points = buildWeightChartSeries();
+      var chartH = 210;
+      var padTop = 16;
+      var padBottom = 30;
+      var plotH = chartH - padTop - padBottom;
+      var minY = 4.7;
+      var maxY = 5.4;
+      var ticks = [4.7, 4.8, 4.9, 5.0, 5.1, 5.2, 5.3, 5.4];
+
+      function valToY(v) {
+        var clamped = Math.max(minY, Math.min(maxY, v));
+        return padTop + ((maxY - clamped) / (maxY - minY)) * plotH;
+      }
+
+      var ySvg = '<svg width="42" height="' + chartH + '" viewBox="0 0 42 ' + chartH + '">';
+      ticks.forEach(function (t) {
+        ySvg += '<text x="36" y="' + (valToY(t) + 3).toFixed(1) + '" text-anchor="end" fill="#8b5a2b" font-size="9.5" font-weight="800">' + t.toFixed(1) + '</text>';
+      });
+      ySvg += '</svg>';
+      yBox.innerHTML = ySvg;
+
+      if (!points.length) {
+        scrollBox.innerHTML = '<div style="height:' + chartH + 'px; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; opacity:0.45;">暂无趋势数据</div>';
+        return;
+      }
+
+      var visibleW = Math.max(260, scrollBox.clientWidth || 280);
+      var maxPerScreen = 8;
+      var stepX = visibleW / maxPerScreen;
+      var svgW = points.length <= maxPerScreen ? visibleW : Math.round(points.length * stepX);
+      var padX = points.length === 1 ? (svgW / 2) : Math.min(26, stepX / 2);
+      var usableW = Math.max(1, svgW - padX * 2);
+
+      function idxToX(i) {
+        if (points.length === 1) return svgW / 2;
+        if (points.length <= maxPerScreen) return padX + (i / (points.length - 1)) * usableW;
+        return stepX / 2 + i * stepX;
+      }
+
+      var gridLines = ticks.map(function (t) {
+        var y = valToY(t).toFixed(1);
+        return '<line x1="0" y1="' + y + '" x2="' + svgW + '" y2="' + y + '" stroke="#e8dcc4" stroke-dasharray="3 3" stroke-width="1" />';
+      }).join('');
+
+      var validCoords = [];
+      points.forEach(function (pt, idx) {
+        if (pt.weight !== null && pt.weight !== undefined) {
+          validCoords.push({ x: idxToX(idx), y: valToY(pt.weight), pt: pt });
+        }
+      });
+
+      var pathD = '';
+      if (validCoords.length >= 2) {
+        pathD = 'M ' + validCoords[0].x.toFixed(1) + ' ' + validCoords[0].y.toFixed(1);
+        for (var k = 1; k < validCoords.length; k++) {
+          var prev = validCoords[k - 1];
+          var curr = validCoords[k];
+          var cx = ((prev.x + curr.x) / 2).toFixed(1);
+          pathD += ' C ' + cx + ' ' + prev.y.toFixed(1) + ', ' + cx + ' ' + curr.y.toFixed(1) + ', ' + curr.x.toFixed(1) + ' ' + curr.y.toFixed(1);
+        }
+      }
+
+      var xLabels = points.map(function (pt, idx) {
+        return '<text x="' + idxToX(idx).toFixed(1) + '" y="' + (chartH - 10) + '" text-anchor="middle" fill="#8b5a2b" font-size="9" font-weight="800">' + escapeHtml(pt.name) + '</text>';
+      }).join('');
+
+      var dotsHtml = validCoords.map(function (c) {
+        return '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="4.5" fill="#78c8a0" stroke="#ffffff" stroke-width="2" />' +
+          '<circle cx="' + c.x.toFixed(1) + '" cy="' + c.y.toFixed(1) + '" r="16" fill="transparent" style="cursor:pointer;" onclick="showChartTooltip(\'' + escapeHtml(c.pt.fullDate) + '\', \'' + c.pt.weight.toFixed(3) + '\')" onmouseenter="showChartTooltip(\'' + escapeHtml(c.pt.fullDate) + '\', \'' + c.pt.weight.toFixed(3) + '\')" />';
+      }).join('');
+
+      scrollBox.innerHTML =
+        '<svg width="' + svgW + '" height="' + chartH + '" viewBox="0 0 ' + svgW + ' ' + chartH + '" style="display:block;">' +
+          gridLines +
+          (pathD ? '<path d="' + pathD + '" fill="none" stroke="#78c8a0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />' : '') +
+          dotsHtml +
+          xLabels +
+        '</svg>';
+
+      scrollBox.scrollLeft = scrollBox.scrollWidth;
+
+      var isDown = false, startX = 0, startScrollLeft = 0;
+      scrollBox.onmousedown = function (e) { isDown = true; scrollBox.classList.add('dragging'); startX = e.pageX - scrollBox.offsetLeft; startScrollLeft = scrollBox.scrollLeft; };
+      scrollBox.onmouseleave = function () { isDown = false; scrollBox.classList.remove('dragging'); };
+      scrollBox.onmouseup = function () { isDown = false; scrollBox.classList.remove('dragging'); };
+      scrollBox.onmousemove = function (e) { if (!isDown) return; e.preventDefault(); scrollBox.scrollLeft = startScrollLeft - ((e.pageX - scrollBox.offsetLeft) - startX); };
+    }
+
+    function showChartTooltip(label, weightStr) {
+      var el = document.getElementById('weightTooltip');
+      if (!el) return;
+      el.textContent = label + ' · ' + weightStr + ' kg';
+      el.classList.remove('hidden');
+    }
+    function stepWeight(delta) { state.weightForm.weight = Math.max(0, parseFloat((state.weightForm.weight + delta).toFixed(3))); render(); }
+    function toggleWeightTrend() { state.weightForm.showTrend = !state.weightForm.showTrend; render(); }
+    function setTrendView(mode) { state.weightForm.trendView = mode; render(); }
+
+    async function submitWeight() {
+      if (!state.weightForm.date) { showToast('请选择记录日期'); return; }
+      setSaving(true);
+      try {
+        var res = await apiRequest('saveWeight', {
+          date: state.weightForm.date,
+          weight: state.weightForm.weight,
+          lastModifiedBy: getCurrentModifierId(),
+          lastModifiedAt: new Date().toISOString()
+        });
+        if (!res.ok) throw new Error(res.error || '保存失败');
+        if (res.weight) state.weightData = res.weight;
+        state.view = 'calendar';
+        render();
+        showToast('体重已保存 ✓');
+      } catch (e) {
+        if (e.message !== 'UNAUTHORIZED') showToast('保存失败：' + e.message);
+      } finally {
+        setSaving(false);
+      }
+    }
+
+    /* ==================== 7. 系统设定与安全 ==================== */
+    function renderSettingsView() {
+      return '' +
+        '<div class="view-screen">' +
+          '<div class="sub-header">' +
+            '<button class="hdr-btn back" onclick="navigate(\'calendar\')">' + iconSvg('arrowLeft', 22) + ' 返回</button>' +
+            '<h2>设定与安全</h2>' +
+            '<button class="hdr-btn save" onclick="submitSettings()">' + iconSvg('check', 22) + ' 保存</button>' +
+          '</div>' +
+          '<div class="scroll-area"><div class="form-body">' +
+            '<div style="display:flex; align-items:center; gap:8px; padding:0 4px;">' +
+              '<span style="opacity:0.6; display:inline-flex;">' + iconSvg('user', 18) + '</span>' +
+              '<h3 style="margin:0; font-size:14px; font-weight:900;">显示 ID</h3>' +
+            '</div>' +
+            '<div class="ac-card" style="padding:16px; display:flex; flex-direction:column; gap:12px;">' +
+              '<input type="text" value="' + escapeHtml(state.settingsInput) + '" oninput="state.settingsInput = this.value" placeholder="自定义显示 ID（默认：' + escapeHtml(state.defaultName || '铲屎官') + '）" class="auth-input" />' +
+              '<p style="margin:0; font-size:11px; font-weight:700; opacity:0.48; line-height:1.6;">* 更改后，您保存的记录将显示此名称。</p>' +
+            '</div>' +
+
+            '<div style="display:flex; align-items:center; gap:8px; padding:8px 4px 0;">' +
+              '<span style="opacity:0.6; display:inline-flex;">' + iconSvg('lock', 18) + '</span>' +
+              '<h3 style="margin:0; font-size:14px; font-weight:900;">私密访问与设备安全</h3>' +
+            '</div>' +
+            '<div class="ac-card" style="padding:16px; display:flex; flex-direction:column; gap:10px;">' +
+              '<div style="font-size:12px; font-weight:700; opacity:0.65;">当前身份：<b>' + escapeHtml(state.defaultName || state.userKey || '-') + '</b></div>' +
+              '<button onclick="handleLogout(false)" style="width:100%; padding:11px; border-radius:14px; background:var(--ac-bg); border:2px solid var(--ac-border); font-weight:800; font-size:14px;">退出本机登录</button>' +
+              '<button onclick="handleLogout(true)" style="width:100%; padding:11px; border-radius:14px; background:rgba(239,68,68,0.08); border:2px solid rgba(239,68,68,0.22); color:#dc2626; font-weight:800; font-size:13px;">强制所有设备下线（手机丢失时使用）</button>' +
+            '</div>' +
+          '</div></div>' +
+        '</div>';
+    }
+
+    async function submitSettings() {
+      var name = (state.settingsInput || '').trim();
+      setSaving(true);
+      try {
+        var res = await apiRequest('saveSettings', { displayName: name });
+        if (!res.ok) throw new Error(res.error || '保存失败');
+        state.settings = res.settings || { displayName: name || state.defaultName };
+        state.view = 'calendar';
+        render();
+        showToast('设定已保存 ✓');
+      } catch (e) {
+        if (e.message !== 'UNAUTHORIZED') showToast('保存失败：' + e.message);
+      } finally {
+        setSaving(false);
+      }
+    }
+
+    /* ==================== 启动流程 ==================== */
+    function initStaticIcons() {
+      document.getElementById('menuPawSlot').innerHTML = iconSvg('paw', 24);
+      document.getElementById('menuMemoIcon').innerHTML = iconSvg('edit', 20);
+      document.getElementById('menuWeightIcon').innerHTML = iconSvg('scale', 20);
+      document.getElementById('menuSettingsIcon').innerHTML = iconSvg('settings', 20);
+      document.getElementById('menuInstallIcon').innerHTML = iconSvg('phone', 20);
+      document.getElementById('futureClockIcon').innerHTML = iconSvg('clock', 32);
+      document.getElementById('historyCloseIcon').innerHTML = iconSvg('x', 20);
+    }
+
+    async function loadAppData() {
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('splashScreen').classList.remove('hidden');
+      var res = await apiRequest('getAllData', {});
+      if (!res.ok || !res.data) {
+        throw new Error(res.error || '加载数据失败');
+      }
+      var d = res.data;
+      state.basicData = d.basic || [];
+      state.abnormalData = d.abnormal || [];
+      state.inventory = d.inventory || state.inventory;
+      state.history = d.history || [];
+      state.weightData = d.weight || [];
+      state.userKey = d.userKey || '';
+      state.defaultName = d.defaultName || '';
+      state.settings = d.settings || { displayName: state.defaultName };
+      state.authMode = 'ready';
+
+      setTimeout(function () {
+        document.getElementById('splashScreen').classList.add('hidden');
+        document.getElementById('appRoot').classList.remove('hidden');
+        render();
+      }, 220);
+    }
+
+    async function checkAuthAndBoot() {
+      if (!state.apiUrl) {
+        state.authBusy = false;
+        state.authMode = 'config';
+        document.getElementById('splashScreen').classList.add('hidden');
+        renderAuthScreen();
+        return;
+      }
+
+      // 如果本机已保存会话令牌，直接尝试加载数据（省一次往返，速度最快！）
+      if (state.sessionToken) {
+        try {
+          await loadAppData();
+          return;
+        } catch (e) {
+          if (e.message === 'UNAUTHORIZED') return;
+        }
+      }
+
+      // 否则检查后端是否已初始化口令
+      try {
+        var status = await apiRequest('authStatus', {});
+        state.authBusy = false;
+        document.getElementById('splashScreen').classList.add('hidden');
+        state.authMode = (status && status.initialized) ? 'login' : 'setup';
+        renderAuthScreen();
+      } catch (e) {
+        state.authBusy = false;
+        document.getElementById('splashScreen').classList.add('hidden');
+        state.authMode = DEFAULT_GAS_API_URL ? 'login' : 'config';
+        state.authError = '无法连接到 GAS 后端，请确认部署网址正确且“谁可以访问”已设为“任何人”。';
+        renderAuthScreen();
+      }
+    }
+
+    window.onload = function () {
+      initStaticIcons();
+      initPWA();
+
+      var savedUrl = '';
+      var savedToken = '';
+      try {
+        savedUrl = localStorage.getItem('lokilog_gas_api_url') || '';
+        savedToken = localStorage.getItem('lokilog_session_token') || '';
+      } catch (e) {}
+
+      state.apiUrl = (DEFAULT_GAS_API_URL || savedUrl || '').trim();
+      state.sessionToken = savedToken;
+
+      checkAuthAndBoot();
+    };
+  </script>
+</body>
+</html>
