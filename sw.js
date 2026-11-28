@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lokilog-shell-v1';
+const CACHE_NAME = 'lokilog-shell-v2';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -26,12 +26,21 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const req = event.request;
-  // Never cache POST requests or GAS API calls
-  if (req.method !== 'GET' || req.url.includes('script.google.com')) {
+  if (req.method !== 'GET') return;
+
+  // 绝不拦截跨域请求（如 GAS 接口、公网 IP/定位查询接口）
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) {
     return;
   }
+
+  const isHtml = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('.html');
+  const fetchPromise = isHtml
+    ? fetch(new Request(req, { cache: 'no-cache' }))
+    : fetch(req);
+
   event.respondWith(
-    fetch(req)
+    fetchPromise
       .then((res) => {
         if (res && res.status === 200 && res.type === 'basic') {
           const copy = res.clone();
