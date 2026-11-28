@@ -1253,7 +1253,8 @@
       deferredInstallPrompt: null,
       isStandalone: false,
       isIOS: false,
-      installBannerDismissed: false
+      installBannerDismissed: false,
+      clientIp: ''
     };
 
     /* ==================== 工具函数 ==================== */
@@ -1361,9 +1362,55 @@
       renderAuthScreen();
     }
 
+    var ipFetchPromise = null;
+
+    function getDeviceSummary() {
+      var ua = window.navigator.userAgent || '';
+      var os = '未知设备';
+      if (/iPhone/i.test(ua)) os = 'iPhone';
+      else if (/iPad/i.test(ua)) os = 'iPad';
+      else if (/Android/i.test(ua)) os = 'Android';
+      else if (/Macintosh|Mac OS X/i.test(ua)) os = 'Mac';
+      else if (/Windows/i.test(ua)) os = 'Windows';
+
+      var browser = '浏览器';
+      if (/MicroMessenger/i.test(ua)) browser = '微信';
+      else if (/CriOS|Chrome/i.test(ua) && !/Edg/i.test(ua)) browser = 'Chrome';
+      else if (/Edg/i.test(ua)) browser = 'Edge';
+      else if (/Safari/i.test(ua)) browser = 'Safari';
+
+      return os + ' · ' + browser + (state.isStandalone ? ' (全屏)' : '');
+    }
+
+    async function fetchClientIp() {
+      try {
+        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        var timer = controller ? setTimeout(function () { controller.abort(); }, 2500) : null;
+        var res = await fetch('https://api.ipify.org?format=json', {
+          method: 'GET',
+          signal: controller ? controller.signal : undefined
+        });
+        if (timer) clearTimeout(timer);
+        if (!res.ok) return '';
+        var data = await res.json();
+        var ip = data && data.ip ? String(data.ip).trim() : '';
+        if (/^[0-9a-fA-F:.]{3,45}$/.test(ip)) {
+          state.clientIp = ip;
+          return ip;
+        }
+      } catch (e) {}
+      return '';
+    }
+
     async function apiRequest(action, payload) {
       if (!state.apiUrl) {
         throw new Error('未配置后端接口地址');
+      }
+      if (!state.clientIp && ipFetchPromise && action !== 'authStatus') {
+        await Promise.race([
+          ipFetchPromise,
+          new Promise(function (resolve) { setTimeout(resolve, 700); })
+        ]);
       }
       var res = await fetch(state.apiUrl, {
         method: 'POST',
@@ -1371,7 +1418,11 @@
         body: JSON.stringify({
           action: action,
           token: state.sessionToken || '',
-          payload: payload || {}
+          payload: payload || {},
+          clientMeta: {
+            ip: state.clientIp || '',
+            device: getDeviceSummary()
+          }
         })
       });
       if (!res.ok) {
@@ -2498,11 +2549,51 @@
             '</div>' +
             '<div class="ac-card" style="padding:16px; display:flex; flex-direction:column; gap:10px;">' +
               '<div style="font-size:12px; font-weight:700; opacity:0.65;">当前身份：<b>' + escapeHtml(state.defaultName || state.userKey || '-') + '</b></div>' +
+              '<button onclick="openAccessLogsModal()" style="width:100%; padding:11px; border-radius:14px; background:rgba(120,177,89,0.12); border:2px solid rgba(120,177,89,0.35); color:#4a7c32; font-weight:800; font-size:14px;">查看最近访问记录（IP 与时间）</button>' +
               '<button onclick="handleLogout(false)" style="width:100%; padding:11px; border-radius:14px; background:var(--ac-bg); border:2px solid var(--ac-border); font-weight:800; font-size:14px;">退出本机登录</button>' +
               '<button onclick="handleLogout(true)" style="width:100%; padding:11px; border-radius:14px; background:rgba(239,68,68,0.08); border:2px solid rgba(239,68,68,0.22); color:#dc2626; font-weight:800; font-size:13px;">强制所有设备下线（手机丢失时使用）</button>' +
             '</div>' +
           '</div></div>' +
         '</div>';
+    }
+
+    async function openAccessLogsModal() {
+      var titleEl = document.getElementById('historyModalTitle');
+      var bodyEl = document.getElementById('historyModalBody');
+      titleEl.textContent = '最近访问记录 (30条)';
+      bodyEl.innerHTML = '<div style="text-align:center; padding:24px 0; font-size:13px; font-weight:800; opacity:0.5;">正在读取访问日志...</div>';
+      document.getElementById('historyModal').classList.remove('hidden');
+
+      try {
+        var res = await apiRequest('getAccessLogs', {});
+        if (!res.ok) throw new Error(res.error || '读取失败');
+        var logs = res.logs || [];
+        if (!logs.length) {
+          bodyEl.innerHTML = '<div style="text-align:center; padding:24px 0; font-size:13px; font-weight:800; opacity:0.45;">暂无访问记录</div>';
+          return;
+        }
+        bodyEl.innerHTML = logs.map(function (item) {
+          var ok = item.status === 'OK';
+          var badgeBg = ok ? 'rgba(120,177,89,0.16)' : 'rgba(239,68,68,0.14)';
+          var badgeColor = ok ? '#4a7c32' : '#dc2626';
+          return '' +
+            '<div style="padding:10px 12px; border-radius:14px; background:var(--ac-bg); border:2px solid var(--ac-border); display:flex; flex-direction:column; gap:4px;">' +
+              '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">' +
+                '<span style="font-size:13px; font-weight:900;">' + escapeHtml(item.event) + ' · ' + escapeHtml(item.user || '-') + '</span>' +
+                '<span style="font-size:10px; font-weight:900; padding:2px 7px; border-radius:8px; background:' + badgeBg + '; color:' + badgeColor + ';">' + escapeHtml(item.status) + '</span>' +
+              '</div>' +
+              '<div style="font-size:11px; font-weight:700; opacity:0.65;">时间：' + escapeHtml(item.time) + '</div>' +
+              '<div style="font-size:11px; font-weight:700; opacity:0.65;">IP：' + escapeHtml(item.ip) + ' ｜ ' + escapeHtml(item.device) + '</div>' +
+              (item.detail ? '<div style="font-size:11px; font-weight:700; opacity:0.5;">详情：' + escapeHtml(item.detail) + '</div>' : '') +
+            '</div>';
+        }).join('');
+      } catch (e) {
+        if (e.message === 'UNAUTHORIZED') {
+          closeHistoryModal();
+          return;
+        }
+        bodyEl.innerHTML = '<div style="text-align:center; padding:24px 0; font-size:13px; font-weight:800; color:#dc2626;">读取失败：' + escapeHtml(e.message) + '</div>';
+      }
     }
 
     async function submitSettings() {
@@ -2607,6 +2698,7 @@
       state.apiUrl = (DEFAULT_GAS_API_URL || savedUrl || '').trim();
       state.sessionToken = savedToken;
 
+      ipFetchPromise = fetchClientIp();
       checkAuthAndBoot();
     };
   </script>
