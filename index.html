@@ -1254,7 +1254,9 @@
       isStandalone: false,
       isIOS: false,
       installBannerDismissed: false,
-      clientIp: ''
+      clientIp: '',
+      clientLocation: '',
+      deviceId: ''
     };
 
     /* ==================== 工具函数 ==================== */
@@ -1364,14 +1366,47 @@
 
     var ipFetchPromise = null;
 
+    function getOrCreateDeviceId() {
+      if (state.deviceId) return state.deviceId;
+      try {
+        var existing = localStorage.getItem('lokilog_device_id');
+        if (existing && /^DEV-[A-Z0-9]{6,12}$/.test(existing)) {
+          state.deviceId = existing;
+          return existing;
+        }
+      } catch (e) {}
+      var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      var out = 'DEV-';
+      var bytes = new Uint8Array(6);
+      if (window.crypto && window.crypto.getRandomValues) {
+        window.crypto.getRandomValues(bytes);
+      } else {
+        for (var j = 0; j < 6; j++) bytes[j] = Math.floor(Math.random() * 256);
+      }
+      for (var i = 0; i < 6; i++) {
+        out += chars[bytes[i] % chars.length];
+      }
+      state.deviceId = out;
+      try { localStorage.setItem('lokilog_device_id', out); } catch (e) {}
+      return out;
+    }
+
     function getDeviceSummary() {
       var ua = window.navigator.userAgent || '';
       var os = '未知设备';
-      if (/iPhone/i.test(ua)) os = 'iPhone';
-      else if (/iPad/i.test(ua)) os = 'iPad';
-      else if (/Android/i.test(ua)) os = 'Android';
-      else if (/Macintosh|Mac OS X/i.test(ua)) os = 'Mac';
-      else if (/Windows/i.test(ua)) os = 'Windows';
+      var iosMatch = ua.match(/OS (\d+)[_.](\d+)/i);
+      if (/iPhone/i.test(ua)) {
+        os = iosMatch ? ('iPhone (iOS ' + iosMatch[1] + '.' + iosMatch[2] + ')') : 'iPhone';
+      } else if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && window.navigator.maxTouchPoints > 1)) {
+        os = iosMatch ? ('iPad (iPadOS ' + iosMatch[1] + '.' + iosMatch[2] + ')') : 'iPad';
+      } else if (/Android/i.test(ua)) {
+        var andMatch = ua.match(/Android (\d+(?:\.\d+)?)/i);
+        os = andMatch ? ('Android ' + andMatch[1]) : 'Android';
+      } else if (/Macintosh|Mac OS X/i.test(ua)) {
+        os = 'Mac';
+      } else if (/Windows/i.test(ua)) {
+        os = 'Windows';
+      }
 
       var browser = '浏览器';
       if (/MicroMessenger/i.test(ua)) browser = '微信';
@@ -1379,27 +1414,120 @@
       else if (/Edg/i.test(ua)) browser = 'Edge';
       else if (/Safari/i.test(ua)) browser = 'Safari';
 
-      return os + ' · ' + browser + (state.isStandalone ? ' (全屏)' : '');
+      return os + ' · ' + browser + (state.isStandalone ? ' · 全屏PWA' : ' · 网页');
+    }
+
+    function getClientInfoSummary() {
+      var parts = [];
+      try {
+        if (window.screen && window.screen.width && window.screen.height) {
+          parts.push(window.screen.width + 'x' + window.screen.height);
+        }
+      } catch (e) {}
+      try {
+        if (window.navigator.language) parts.push(window.navigator.language);
+      } catch (e) {}
+      try {
+        var tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        if (tz) parts.push(tz);
+      } catch (e) {}
+      try {
+        var conn = window.navigator.connection || window.navigator.mozConnection || window.navigator.webkitConnection;
+        if (conn && conn.effectiveType) parts.push(conn.effectiveType);
+      } catch (e) {}
+      try {
+        if (window.location && window.location.hostname) parts.push(window.location.hostname);
+      } catch (e) {}
+      return parts.join(' · ');
+    }
+
+    function fetchJsonWithTimeout(url, timeoutMs) {
+      var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var timer = controller ? setTimeout(function () { controller.abort(); }, timeoutMs) : null;
+      return fetch(url, {
+        method: 'GET',
+        cache: 'no-store',
+        signal: controller ? controller.signal : undefined
+      }).then(function (res) {
+        if (timer) clearTimeout(timer);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).catch(function (err) {
+        if (timer) clearTimeout(timer);
+        throw err;
+      });
     }
 
     async function fetchClientIp() {
       try {
-        var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        var timer = controller ? setTimeout(function () { controller.abort(); }, 2500) : null;
-        var res = await fetch('https://api.ipify.org?format=json', {
-          method: 'GET',
-          signal: controller ? controller.signal : undefined
-        });
-        if (timer) clearTimeout(timer);
-        if (!res.ok) return '';
-        var data = await res.json();
-        var ip = data && data.ip ? String(data.ip).trim() : '';
-        if (/^[0-9a-fA-F:.]{3,45}$/.test(ip)) {
-          state.clientIp = ip;
-          return ip;
+        var cachedIp = sessionStorage.getItem('lokilog_client_ip') || '';
+        var cachedLoc = sessionStorage.getItem('lokilog_client_loc') || '';
+        if (/^[0-9a-fA-F:.]{3,45}$/.test(cachedIp)) {
+          state.clientIp = cachedIp;
+          state.clientLocation = cachedLoc;
+          return cachedIp;
         }
       } catch (e) {}
-      return '';
+
+      var sources = [
+        function () {
+          return fetchJsonWithTimeout('https://get.geojs.io/v1/ip/geo.json', 3200).then(function (d) {
+            var loc = [d.country, d.region, d.city].filter(Boolean).join(' · ');
+            return { ip: d && d.ip, loc: loc };
+          });
+        },
+        function () {
+          return fetchJsonWithTimeout('https://ipwho.is/', 3200).then(function (d) {
+            if (!d || d.success === false) throw new Error('ipwho failed');
+            var loc = [d.country, d.region, d.city].filter(Boolean).join(' · ');
+            return { ip: d.ip, loc: loc };
+          });
+        },
+        function () {
+          return fetchJsonWithTimeout('https://api.ipify.org?format=json', 3000).then(function (d) {
+            return { ip: d && d.ip, loc: '' };
+          });
+        },
+        function () {
+          return fetchJsonWithTimeout('https://api64.ipify.org?format=json', 3000).then(function (d) {
+            return { ip: d && d.ip, loc: '' };
+          });
+        }
+      ];
+
+      return new Promise(function (resolve) {
+        var settled = false;
+        var remaining = sources.length;
+        sources.forEach(function (fn) {
+          fn().then(function (info) {
+            var ip = info && info.ip ? String(info.ip).trim() : '';
+            if (/^[0-9a-fA-F:.]{3,45}$/.test(ip)) {
+              if (!state.clientIp) state.clientIp = ip;
+              if (info.loc && !state.clientLocation) state.clientLocation = String(info.loc).trim();
+              try {
+                sessionStorage.setItem('lokilog_client_ip', state.clientIp);
+                if (state.clientLocation) sessionStorage.setItem('lokilog_client_loc', state.clientLocation);
+              } catch (e) {}
+              if (!settled && (state.clientLocation || remaining <= 1)) {
+                settled = true;
+                resolve(state.clientIp);
+              }
+            }
+          }).catch(function () {}).finally(function () {
+            remaining--;
+            if (!settled && remaining <= 0) {
+              settled = true;
+              resolve(state.clientIp || '');
+            }
+          });
+        });
+        setTimeout(function () {
+          if (!settled) {
+            settled = true;
+            resolve(state.clientIp || '');
+          }
+        }, 1800);
+      });
     }
 
     async function apiRequest(action, payload) {
@@ -1409,9 +1537,11 @@
       if (!state.clientIp && ipFetchPromise && action !== 'authStatus') {
         await Promise.race([
           ipFetchPromise,
-          new Promise(function (resolve) { setTimeout(resolve, 700); })
+          new Promise(function (resolve) { setTimeout(resolve, 1800); })
         ]);
       }
+      var tzFallback = '';
+      try { tzFallback = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
       var res = await fetch(state.apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -1421,7 +1551,10 @@
           payload: payload || {},
           clientMeta: {
             ip: state.clientIp || '',
-            device: getDeviceSummary()
+            location: state.clientLocation || (tzFallback ? ('时区: ' + tzFallback) : ''),
+            device: getDeviceSummary(),
+            deviceId: getOrCreateDeviceId(),
+            clientInfo: getClientInfoSummary()
           }
         })
       });
@@ -2548,8 +2681,8 @@
               '<h3 style="margin:0; font-size:14px; font-weight:900;">私密访问与设备安全</h3>' +
             '</div>' +
             '<div class="ac-card" style="padding:16px; display:flex; flex-direction:column; gap:10px;">' +
-              '<div style="font-size:12px; font-weight:700; opacity:0.65;">当前身份：<b>' + escapeHtml(state.defaultName || state.userKey || '-') + '</b></div>' +
-              '<button onclick="openAccessLogsModal()" style="width:100%; padding:11px; border-radius:14px; background:rgba(120,177,89,0.12); border:2px solid rgba(120,177,89,0.35); color:#4a7c32; font-weight:800; font-size:14px;">查看最近访问记录（IP 与时间）</button>' +
+              '<div style="font-size:12px; font-weight:700; opacity:0.7;">当前身份：<b>' + escapeHtml(state.defaultName || state.userKey || '-') + '</b> ｜ 本机编号：<b>' + escapeHtml(getOrCreateDeviceId()) + '</b></div>' +
+              '<button onclick="openAccessLogsModal()" style="width:100%; padding:11px; border-radius:14px; background:rgba(120,177,89,0.12); border:2px solid rgba(120,177,89,0.35); color:#4a7c32; font-weight:800; font-size:14px;">查看最近访问记录（IP / 位置 / 设备）</button>' +
               '<button onclick="handleLogout(false)" style="width:100%; padding:11px; border-radius:14px; background:var(--ac-bg); border:2px solid var(--ac-border); font-weight:800; font-size:14px;">退出本机登录</button>' +
               '<button onclick="handleLogout(true)" style="width:100%; padding:11px; border-radius:14px; background:rgba(239,68,68,0.08); border:2px solid rgba(239,68,68,0.22); color:#dc2626; font-weight:800; font-size:13px;">强制所有设备下线（手机丢失时使用）</button>' +
             '</div>' +
@@ -2572,19 +2705,25 @@
           bodyEl.innerHTML = '<div style="text-align:center; padding:24px 0; font-size:13px; font-weight:800; opacity:0.45;">暂无访问记录</div>';
           return;
         }
+        var myDevId = getOrCreateDeviceId();
         bodyEl.innerHTML = logs.map(function (item) {
           var ok = item.status === 'OK';
           var badgeBg = ok ? 'rgba(120,177,89,0.16)' : 'rgba(239,68,68,0.14)';
           var badgeColor = ok ? '#4a7c32' : '#dc2626';
+          var devTag = item.deviceId && item.deviceId !== '-'
+            ? (item.deviceId === myDevId ? (item.deviceId + ' (本机)') : item.deviceId)
+            : '';
           return '' +
             '<div style="padding:10px 12px; border-radius:14px; background:var(--ac-bg); border:2px solid var(--ac-border); display:flex; flex-direction:column; gap:4px;">' +
               '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">' +
                 '<span style="font-size:13px; font-weight:900;">' + escapeHtml(item.event) + ' · ' + escapeHtml(item.user || '-') + '</span>' +
                 '<span style="font-size:10px; font-weight:900; padding:2px 7px; border-radius:8px; background:' + badgeBg + '; color:' + badgeColor + ';">' + escapeHtml(item.status) + '</span>' +
               '</div>' +
-              '<div style="font-size:11px; font-weight:700; opacity:0.65;">时间：' + escapeHtml(item.time) + '</div>' +
-              '<div style="font-size:11px; font-weight:700; opacity:0.65;">IP：' + escapeHtml(item.ip) + ' ｜ ' + escapeHtml(item.device) + '</div>' +
-              (item.detail ? '<div style="font-size:11px; font-weight:700; opacity:0.5;">详情：' + escapeHtml(item.detail) + '</div>' : '') +
+              '<div style="font-size:11px; font-weight:700; opacity:0.68;">时间：' + escapeHtml(item.time) + '</div>' +
+              '<div style="font-size:11px; font-weight:700; opacity:0.68;">IP：' + escapeHtml(item.ip) + (item.location && item.location !== '-' ? (' (' + escapeHtml(item.location) + ')') : '') + '</div>' +
+              '<div style="font-size:11px; font-weight:700; opacity:0.65;">设备：' + escapeHtml(item.device) + (devTag ? (' ｜ ' + escapeHtml(devTag)) : '') + '</div>' +
+              (item.clientInfo && item.clientInfo !== '-' ? '<div style="font-size:10px; font-weight:700; opacity:0.48;">环境：' + escapeHtml(item.clientInfo) + '</div>' : '') +
+              (item.detail ? '<div style="font-size:11px; font-weight:700; opacity:0.55;">详情：' + escapeHtml(item.detail) + '</div>' : '') +
             '</div>';
         }).join('');
       } catch (e) {
